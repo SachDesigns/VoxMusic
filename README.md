@@ -6,15 +6,29 @@
   <strong>A highly customizable, fast, and modern offline music player built with Flutter.</strong>
 </p>
 
+<p align="center">
+  <a href="https://github.com/SachDesigns/VoxMusic/releases/latest">
+    <img src="https://img.shields.io/github/v/release/SachDesigns/VoxMusic?label=Download%20APK&style=for-the-badge&color=ff007f" alt="Download APK" />
+  </a>
+</p>
+
 ---
 
 ## 🚀 Overview
 
-Vox Music is a fully-featured, offline music player designed for users who love aesthetic UI and advanced control over their music library. Built entirely in Flutter, it delivers a stunning visual experience—from sleek glassmorphism to vibrant AMOLED dark themes. It doesn't just play music; it lets you customize exactly how you experience it.
+Vox Music isn't just an offline music player—it's a nostalgic trip back to the golden era of music players, built with modern Flutter tech. It breaks away from boring, generic music apps by focusing heavily on a **bold retro vibe**, dynamic interactions, and absolute user control. 
+
+## 📼 Retro Vibe & Aesthetics
+
+We believe your music player should feel as classic as your favorite tracks:
+- **Nostalgic & Bold**: Designed with thick outlines, vibrant colors, and a playful geometric UI that gives off a strong retro and synthwave energy.
+- **Cyberpunk Glow**: A futuristic yet retro theme featuring neon accents, glowing shadows, and deep dark backgrounds that make the UI pop.
+- **Pitch Black AMOLED**: True `#000000` backgrounds designed for OLED screens to save battery while keeping that high-contrast, old-school digital look.
+- **Alive & Dynamic**: Featuring satisfying micro-animations, a floating mini-player, and a fully interactive drag-and-drop navigation bar.
 
 ## ✨ Key Features
 
-- 🎨 **Ultimate Customization**: Choose between gorgeous built-in themes like *Cyberpunk*, *AMOLED*, *Light Mode*, and *Dark Mode*.
+- 🎭 **Ultimate Customization**: Choose between gorgeous built-in themes like *Cyberpunk*, *AMOLED*, *Light Mode*, and *Dark Mode*.
 - 🛠️ **Customizable Navigation Bar**: Drag, drop, and hide tabs according to your preference! You have complete freedom to arrange your bottom navigation bar. Minimized distraction, maximum control.
 - 🎛️ **Built-in Equalizer**: Tune your tracks with our built-in EQ, Bass Boost, and Virtualizer settings to get the perfect sound.
 - 🗂️ **Smart Organization**: Browse your music the way you like: by **Songs, Albums, Artists, Folders, or Genres**.
@@ -25,7 +39,12 @@ Vox Music is a fully-featured, offline music player designed for users who love 
 
 ## 📸 Screenshots
 
-*(You can add screenshots here later by uploading them to your GitHub repository and linking them!)*
+<img width="250" alt="Screenshot_20260726-211821_Vox Music" src="https://github.com/user-attachments/assets/c9871ea4-4ea6-4148-b58c-0d9dd7416c59" />
+<img width="250" alt="Screenshot_20260726-211809_Vox Music" src="https://github.com/user-attachments/assets/b3f1b7c8-45ea-4863-9137-5f581bb831a2" />
+<img width="250" alt="Screenshot_20260726-211749_Vox Music" src="https://github.com/user-attachments/assets/37f03735-130a-4cd2-8a0b-eb0333c6892f" />
+<img width="250" alt="Screenshot_20260726-211729_Vox Music" src="https://github.com/user-attachments/assets/905d43e9-9120-4560-be59-2bc1e70be710" />
+<img width="250" alt="Screenshot_20260726-211717_Vox Music" src="https://github.com/user-attachments/assets/a74846e7-9b77-4844-8fc4-3f3b36f8e76b" />
+<img width="250" alt="Screenshot_20260726-211652_Vox Music" src="https://github.com/user-attachments/assets/653ea306-e29f-48ce-aefb-37ea0d5ac6ed" />
 
 ## 🛠️ Built With
 
@@ -45,11 +64,11 @@ Make sure you have Flutter installed on your machine.
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/your-username/vox-music.git
+   git clone https://github.com/SachDesigns/VoxMusic.git
    ```
 2. **Navigate to the directory:**
    ```bash
-   cd vox-music
+   cd VoxMusic
    ```
 3. **Install dependencies:**
    ```bash
