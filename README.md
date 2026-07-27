@@ -86,6 +86,15 @@ Make sure you have Flutter installed on your machine.
 Contributions, issues, and feature requests are welcome!
 Feel free to check out the issues page. 
 
+## 💖 Support
+
+If you love this project and want to support my work, you can buy me a coffee! ☕
+
+<a href="https://www.buymeacoffee.com/sachinxpert" target="_blank">
+  <img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 50px !important;width: 217px !important;" >
+</a>
+
+
 ## 📝 License
 
 This project is open-source and free to use.
