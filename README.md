@@ -39,12 +39,12 @@ We believe your music player should feel as classic as your favorite tracks:
 
 ## 📸 Screenshots
 
-<img width="250" alt="Screenshot_20260726-211821_Vox Music" src="https://github.com/user-attachments/assets/c9871ea4-4ea6-4148-b58c-0d9dd7416c59" />
-<img width="250" alt="Screenshot_20260726-211809_Vox Music" src="https://github.com/user-attachments/assets/b3f1b7c8-45ea-4863-9137-5f581bb831a2" />
-<img width="250" alt="Screenshot_20260726-211749_Vox Music" src="https://github.com/user-attachments/assets/37f03735-130a-4cd2-8a0b-eb0333c6892f" />
-<img width="250" alt="Screenshot_20260726-211729_Vox Music" src="https://github.com/user-attachments/assets/905d43e9-9120-4560-be59-2bc1e70be710" />
-<img width="250" alt="Screenshot_20260726-211717_Vox Music" src="https://github.com/user-attachments/assets/a74846e7-9b77-4844-8fc4-3f3b36f8e76b" />
-<img width="250" alt="Screenshot_20260726-211652_Vox Music" src="https://github.com/user-attachments/assets/653ea306-e29f-48ce-aefb-37ea0d5ac6ed" />
+<img width="200" alt="Screenshot_20260726-211821_Vox Music" src="https://github.com/user-attachments/assets/c9871ea4-4ea6-4148-b58c-0d9dd7416c59" />
+<img width="200" alt="Screenshot_20260726-211809_Vox Music" src="https://github.com/user-attachments/assets/b3f1b7c8-45ea-4863-9137-5f581bb831a2" />
+<img width="200" alt="Screenshot_20260726-211749_Vox Music" src="https://github.com/user-attachments/assets/37f03735-130a-4cd2-8a0b-eb0333c6892f" />
+<img width="200" alt="Screenshot_20260726-211729_Vox Music" src="https://github.com/user-attachments/assets/905d43e9-9120-4560-be59-2bc1e70be710" />
+<img width="200" alt="Screenshot_20260726-211717_Vox Music" src="https://github.com/user-attachments/assets/a74846e7-9b77-4844-8fc4-3f3b36f8e76b" />
+<img width="200" alt="Screenshot_20260726-211652_Vox Music" src="https://github.com/user-attachments/assets/653ea306-e29f-48ce-aefb-37ea0d5ac6ed" />
 
 ## 🛠️ Built With
 
