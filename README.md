@@ -38,12 +38,12 @@ Vox Music isn't just an offline music player—it's a nostalgic trip back to the
 - 📴 **Immersive Mode**: Enjoy a distraction-free, full-screen playback experience.
 
 ## 📸 Screenshots
-<img width="200" alt="Screenshot_20260823-184118_Vox Music" src="https://github.com/user-attachments/assets/be932fb9-0b02-42a5-93bb-b9360877406f" />
-<img width="200" alt="Screenshot_20260823-184142_Vox Music" src="https://github.com/user-attachments/assets/2d0a7220-d999-4596-bd72-0abd671274db" />
-<img width="200" alt="Screenshot_20260823-184139_Vox Music" src="https://github.com/user-attachments/assets/8b92e467-6747-4568-bacc-c663a46c2e6c" />
-<img width="200" alt="Screenshot_20260726-211809_Vox Music" src="https://github.com/user-attachments/assets/b3f1b7c8-45ea-4863-9137-5f581bb831a2" />
-<img width="200" alt="Screenshot_20260726-211749_Vox Music" src="https://github.com/user-attachments/assets/37f03735-130a-4cd2-8a0b-eb0333c6892f" />
-<img width="200" alt="Screenshot_20260726-211729_Vox Music" src="https://github.com/user-attachments/assets/905d43e9-9120-4560-be59-2bc1e70be710" />
+<img width="160" alt="Screenshot_20260823-184118_Vox Music" src="https://github.com/user-attachments/assets/be932fb9-0b02-42a5-93bb-b9360877406f" />
+<img width="160" alt="Screenshot_20260823-184142_Vox Music" src="https://github.com/user-attachments/assets/2d0a7220-d999-4596-bd72-0abd671274db" />
+<img width="160" alt="Screenshot_20260823-184139_Vox Music" src="https://github.com/user-attachments/assets/8b92e467-6747-4568-bacc-c663a46c2e6c" />
+<img width="160" alt="Screenshot_20260726-211809_Vox Music" src="https://github.com/user-attachments/assets/b3f1b7c8-45ea-4863-9137-5f581bb831a2" />
+<img width="160" alt="Screenshot_20260726-211749_Vox Music" src="https://github.com/user-attachments/assets/37f03735-130a-4cd2-8a0b-eb0333c6892f" />
+<img width="160" alt="Screenshot_20260726-211729_Vox Music" src="https://github.com/user-attachments/assets/905d43e9-9120-4560-be59-2bc1e70be710" />
 
 ## 🛠️ Built With
 
