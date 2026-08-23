@@ -1,15 +1,16 @@
 import 'dart:async';
-import 'dart:io' show Platform, File, Directory;
+import 'dart:io' show Platform, File;
 import 'dart:math' as math;
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:just_audio/just_audio.dart' as ja;
 import 'package:file_picker/file_picker.dart';
 import 'package:on_audio_query/on_audio_query.dart';
 import 'package:audiotags/audiotags.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:home_widget/home_widget.dart';
 import '../models/song_model.dart';
 import '../theme/Vox_theme.dart';
 import 'audio_handler.dart';
@@ -17,11 +18,24 @@ import 'package:flutter/services.dart';
 import '../widgets/Vox_widgets.dart';
 
 enum RepeatMode { off, all, one }
+enum SongSortType { 
+  titleAZ, titleZA, 
+  dateAddedNewest, dateAddedOldest, 
+  durationLongest, durationShortest, 
+  artistAZ, artistZA 
+}
 
-class MusicController extends ChangeNotifier {
+class PositionData {
+  final Duration position;
+  final double progress;
+  PositionData(this.position, this.progress);
+}
+
+class MusicController extends ChangeNotifier with WidgetsBindingObserver {
   static const _ringtoneChannel = MethodChannel('com.vox.music/ringtone');
   static const _eqChannel = MethodChannel('com.vox.music/eq');
   static const _audioChannel = MethodChannel('com.Vox.player/audio_devices');
+  static const _intentChannel = MethodChannel('com.vox.music/intent');
   int _maxSystemVolume = 15;
   
   Future<bool> setRingtone(Song song) async {
@@ -34,7 +48,7 @@ class MusicController extends ChangeNotifier {
       return false;
     }
   }
-  final AudioPlayer _audioPlayer = AudioPlayer();
+  final ja.AudioPlayer _audioPlayer = ja.AudioPlayer();
   SharedPreferences? _prefs;
 
   MyAudioHandler? _audioHandler;
@@ -43,10 +57,10 @@ class MusicController extends ChangeNotifier {
     _audioHandler = handler;
     handler.attachAudioPlayer(_audioPlayer);
     handler.onPlayRequest = () {
-      if (!_isPlaying) togglePlay();
+      if (!isPlaying) togglePlay();
     };
     handler.onPauseRequest = () {
-      if (_isPlaying) togglePlay();
+      if (isPlaying) togglePlay();
     };
     handler.onNextRequest = nextSong;
     handler.onPrevRequest = prevSong;
@@ -54,11 +68,55 @@ class MusicController extends ChangeNotifier {
     handler.onSeekRequest = (position) {
       seekTo(position.inMilliseconds / currentSong.duration.inMilliseconds);
     };
+    handler.onPlayFromMediaIdRequest = (mediaId) {
+      try {
+        final songToPlay = _allSongs.firstWhere(
+          (s) => s.deviceId.toString() == mediaId || s.id == mediaId,
+        );
+        playSong(songToPlay);
+      } catch (e) {
+        debugPrint("Could not find song with id $mediaId");
+      }
+    };
+    handler.onFavoriteToggleRequest = (mediaId) {
+      try {
+        final songToToggle = _allSongs.firstWhere(
+          (s) => s.deviceId.toString() == mediaId || s.id == mediaId,
+        );
+        toggleFavorite(songToToggle);
+        _updateWidget();
+      } catch (e) {
+        debugPrint("Could not find song to favorite with id $mediaId");
+      }
+    };
     _updateNotificationMediaItem(currentSong);
   }
 
   int _currentPaletteIndex = 0;
   ThemePalette get currentPalette => VoxTheme.palettes[_currentPaletteIndex];
+
+  bool _hapticsEnabled = true;
+  static bool globalHapticsEnabled = true;
+  bool get hapticsEnabled => _hapticsEnabled;
+
+  void toggleHaptics() {
+    _hapticsEnabled = !_hapticsEnabled;
+    globalHapticsEnabled = _hapticsEnabled;
+    _prefs?.setBool('haptics_enabled', _hapticsEnabled);
+    notifyListeners();
+  }
+
+  void triggerHaptic() {
+    if (_hapticsEnabled) {
+      HapticFeedback.mediumImpact();
+    }
+  }
+
+  void triggerHapticSelection() {
+    if (_hapticsEnabled) {
+      HapticFeedback.selectionClick();
+    }
+  }
 
   void setThemePalette(int index) {
     _currentPaletteIndex = index % VoxTheme.palettes.length;
@@ -146,10 +204,63 @@ class MusicController extends ChangeNotifier {
     }
   }
 
+  SongSortType _sortType = SongSortType.titleAZ;
+  SongSortType get sortType => _sortType;
+
+  void setSortType(SongSortType type) {
+    _sortType = type;
+    _prefs?.setInt('song_sort_type', type.index);
+    HomeWidget.saveWidgetData<int>('sortType', type.index);
+    _sortSongs();
+    
+    if (playingCollectionTitle == 'ALL TRACKS' || playingCollectionTitle == null) {
+      if (_queue.isNotEmpty && _currentIndex < _queue.length) {
+        final currentId = _queue[_currentIndex].id;
+        _queue = List.from(_allSongs);
+        _currentIndex = _queue.indexWhere((s) => s.id == currentId);
+        if (_currentIndex == -1) _currentIndex = 0;
+      } else {
+        _queue = List.from(_allSongs);
+      }
+    }
+    _updateWidget();
+    notifyListeners();
+  }
+
+  void _sortSongs() {
+    switch (_sortType) {
+      case SongSortType.titleAZ:
+        _allSongs.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+        break;
+      case SongSortType.titleZA:
+        _allSongs.sort((a, b) => b.title.toLowerCase().compareTo(a.title.toLowerCase()));
+        break;
+      case SongSortType.dateAddedNewest:
+        _allSongs.sort((a, b) => (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0));
+        break;
+      case SongSortType.dateAddedOldest:
+        _allSongs.sort((a, b) => (a.dateAdded ?? 0).compareTo(b.dateAdded ?? 0));
+        break;
+      case SongSortType.durationLongest:
+        _allSongs.sort((a, b) => b.duration.compareTo(a.duration));
+        break;
+      case SongSortType.durationShortest:
+        _allSongs.sort((a, b) => a.duration.compareTo(b.duration));
+        break;
+      case SongSortType.artistAZ:
+        _allSongs.sort((a, b) => a.artist.toLowerCase().compareTo(b.artist.toLowerCase()));
+        break;
+      case SongSortType.artistZA:
+        _allSongs.sort((a, b) => b.artist.toLowerCase().compareTo(a.artist.toLowerCase()));
+        break;
+    }
+  }
+
   List<Song> get allSongs => _allSongs;
   List<Playlist> get playlists => _playlists;
   List<Song> get queue => _queue;
   List<Song> get history => _history;
+  int get currentIndex => _currentIndex;
 
   Song get currentSong {
     if (_queue.isNotEmpty && _currentIndex < _queue.length) {
@@ -173,7 +284,9 @@ class MusicController extends ChangeNotifier {
   }
 
   bool _isPlaying = false;
-  bool get isPlaying => _isPlaying;
+  bool get isPlaying => (currentSong.isLocal && _isSourceSet) ? _audioPlayer.playing : _isPlaying;
+
+  bool _isSourceSet = false;
 
   double _progress = 0.0;
   double get progress => _progress;
@@ -181,8 +294,12 @@ class MusicController extends ChangeNotifier {
   Duration _currentPosition = Duration.zero;
   Duration get currentPosition => _currentPosition;
 
+  final ValueNotifier<PositionData> positionNotifier = ValueNotifier(PositionData(Duration.zero, 0.0));
+
   double _volume = 0.85;
   double get volume => _volume;
+
+  bool _wasPausedByVolume = false;
 
   Future<void> loadSystemVolume() async {
     try {
@@ -191,8 +308,20 @@ class MusicController extends ChangeNotifier {
         final current = (result['current'] as int?) ?? 0;
         final max = (result['max'] as int?) ?? 15;
         _maxSystemVolume = max;
-        _volume = (current / max).clamp(0.0, 1.0);
-        notifyListeners();
+        final newVolume = (current / max).clamp(0.0, 1.0);
+        
+        if (newVolume == 0.0 && _volume > 0.0 && _isPlaying) {
+          _wasPausedByVolume = true;
+          togglePlay();
+        } else if (newVolume > 0.0 && _volume == 0.0 && !_isPlaying && _wasPausedByVolume) {
+          _wasPausedByVolume = false;
+          togglePlay();
+        }
+        
+        if (_volume != newVolume) {
+          _volume = newVolume;
+          notifyListeners();
+        }
       }
     } catch (_) {}
   }
@@ -221,29 +350,64 @@ class MusicController extends ChangeNotifier {
   bool get isSleepTimerActive => _sleepTimer != null && _sleepMinutesRemaining > 0;
 
   int minAudioDurationSeconds = 30;
+  List<String> _excludedFolders = [];
+  List<String> get excludedFolders => _excludedFolders;
+
+  bool _isImmersiveMode = false;
+  bool get isImmersiveMode => _isImmersiveMode;
+
+  Future<void> setImmersiveMode(bool value) async {
+    _isImmersiveMode = value;
+    await _prefs?.setBool('immersive_mode', value);
+    _applyImmersiveMode();
+    notifyListeners();
+  }
+
+  void _applyImmersiveMode() {
+    if (_isImmersiveMode) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    } else {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
+  }
+
+  Future<void> addExcludedFolder(String path) async {
+    if (!_excludedFolders.contains(path)) {
+      _excludedFolders.add(path);
+      await _prefs?.setStringList('excluded_folders', _excludedFolders);
+      notifyListeners();
+      await scanPhoneMusic();
+    }
+  }
+
+  Future<void> removeExcludedFolder(String path) async {
+    if (_excludedFolders.contains(path)) {
+      _excludedFolders.remove(path);
+      await _prefs?.setStringList('excluded_folders', _excludedFolders);
+      notifyListeners();
+      await scanPhoneMusic();
+    }
+  }
 
   Timer? _playbackTimer;
+
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      _prefs?.setInt('last_played_position', _currentPosition.inMilliseconds);
+    }
+  }
 
   MusicController() {
     _allSongs = [];
     _playlists = [];
     _queue = [];
     _currentIndex = 0;
-
-    _audioPlayer.setAudioContext(
-      AudioContext(
-        android: AudioContextAndroid(
-          isSpeakerphoneOn: true,
-          stayAwake: true,
-          contentType: AndroidContentType.music,
-          usageType: AndroidUsageType.media,
-          audioFocus: AndroidAudioFocus.gain,
-        ),
-      ),
-    );
+    // just_audio handles audio focus automatically
 
     int lastNotifyTime = 0;
-    _audioPlayer.onPositionChanged.listen((pos) {
+    _audioPlayer.positionStream.listen((pos) {
       if (currentSong.isLocal) {
         _currentPosition = pos;
         int total = currentSong.duration.inMilliseconds;
@@ -253,41 +417,76 @@ class MusicController extends ChangeNotifier {
           if (_progress >= 0.6 && !_hasIncrementedPlayCount) {
             currentSong.playCount++;
             _hasIncrementedPlayCount = true;
+            final key = _getSongStorageKey(currentSong);
+            _playCounts[key] = currentSong.playCount;
+            _savePlayCounts();
+            notifyListeners();
           }
         }
         final now = DateTime.now().millisecondsSinceEpoch;
         if (now - lastNotifyTime > 200) {
           lastNotifyTime = now;
+          positionNotifier.value = PositionData(_currentPosition, _progress);
+        }
+      }
+    });
+
+    _audioPlayer.playerStateStream.listen((state) {
+      if (currentSong.isLocal) {
+        final bool isPlayingNow = state.playing;
+        if (_isPlaying != isPlayingNow) {
+          _isPlaying = isPlayingNow;
+          _audioHandler?.syncPlayingState(_isPlaying, position: _currentPosition);
+          _updateWidget();
           notifyListeners();
         }
       }
     });
 
-    _audioPlayer.onPlayerComplete.listen((_) {
-      if (_repeatMode == RepeatMode.one) {
-        _progress = 0.0;
-        _currentPosition = Duration.zero;
-        _playCurrentSongAudio();
-        notifyListeners();
-      } else {
-        nextSong();
+    _audioPlayer.processingStateStream.listen((state) {
+      if (state == ja.ProcessingState.completed) {
+        if (_repeatMode == RepeatMode.one) {
+          _progress = 0.0;
+          _currentPosition = Duration.zero;
+          _playCurrentSongAudio();
+          notifyListeners();
+        } else {
+          nextSong();
+        }
       }
     });
   }
 
   Future<void> initPrefs() async {
+    WidgetsBinding.instance.addObserver(this);
     _prefs ??= await SharedPreferences.getInstance();
     
-    // Load theme
+    if (_prefs!.containsKey('song_sort_type')) {
+      final idx = _prefs!.getInt('song_sort_type') ?? 0;
+      if (idx >= 0 && idx < SongSortType.values.length) {
+        _sortType = SongSortType.values[idx];
+      }
+    }
+    await HomeWidget.saveWidgetData<int>('sortType', _sortType.index);
+    
+
     if (_prefs!.containsKey('theme_palette')) {
       _currentPaletteIndex = _prefs!.getInt('theme_palette') ?? 0;
     }
     
-    // Load active tabs
+
+    if (_prefs!.containsKey('shuffle_mode')) {
+      _isShuffle = _prefs!.getBool('shuffle_mode') ?? false;
+    }
+    if (_prefs!.containsKey('repeat_mode')) {
+      _repeatMode = RepeatMode.values[_prefs!.getInt('repeat_mode') ?? 0];
+    }
+    
+
     if (_prefs!.containsKey('active_tabs')) {
       final tabs = _prefs!.getStringList('active_tabs');
       if (tabs != null && tabs.isNotEmpty) {
-        // filter out any invalid or removed tabs like 'queue'
+
         final validTabs = tabs.where((t) => t != 'queue').toList();
         if (validTabs.isNotEmpty) {
           _activeTabs = validTabs;
@@ -295,12 +494,29 @@ class MusicController extends ChangeNotifier {
       }
     }
     
-    // Load min audio duration
+
     if (_prefs!.containsKey('min_audio_duration')) {
       minAudioDurationSeconds = _prefs!.getInt('min_audio_duration') ?? 30;
     }
+
+    if (_prefs!.containsKey('excluded_folders')) {
+      _excludedFolders = _prefs!.getStringList('excluded_folders') ?? [];
+    }
     
+    if (_prefs!.containsKey('immersive_mode')) {
+      _isImmersiveMode = _prefs!.getBool('immersive_mode') ?? false;
+    }
+    _applyImmersiveMode();
+    
+    if (_prefs!.containsKey('haptics_enabled')) {
+      _hapticsEnabled = _prefs!.getBool('haptics_enabled') ?? true;
+      globalHapticsEnabled = _hapticsEnabled;
+    }
+
+    _loadPersistedSongData();
     _loadPlaylists();
+    
+    _setupIntentHandler();
     
     notifyListeners();
   }
@@ -309,7 +525,7 @@ class MusicController extends ChangeNotifier {
     minAudioDurationSeconds = seconds;
     await _prefs?.setInt('min_audio_duration', seconds);
     notifyListeners();
-    // Rescan music immediately with new filter
+
     await scanPhoneMusic();
   }
 
@@ -325,9 +541,15 @@ class MusicController extends ChangeNotifier {
       _prefs ??= await SharedPreferences.getInstance();
 
       final OnAudioQuery audioQuery = OnAudioQuery();
-      bool permissionOK = await audioQuery.permissionsStatus();
-      if (!permissionOK) {
-        permissionOK = await audioQuery.permissionsRequest();
+      bool permissionOK = false;
+      try {
+        permissionOK = await audioQuery.permissionsStatus();
+        if (!permissionOK) {
+          permissionOK = await audioQuery.permissionsRequest();
+        }
+      } catch (e) {
+        debugPrint('Permission request error: $e');
+
       }
 
       if (!permissionOK) {
@@ -351,13 +573,18 @@ class MusicController extends ChangeNotifier {
           const Color(0xFFFF3333),
         ];
 
+        final existingNonMediaStoreSongs = _allSongs.where((s) => s.id.startsWith('external_') || s.id.startsWith('local_')).toList();
+        
         _allSongs.clear();
         final phoneSongIds = <String>[];
 
         for (int i = 0; i < songs.length; i++) {
+          if (i % 50 == 0) {
+            await Future.delayed(Duration.zero);
+          }
           final item = songs[i];
           
-          // Filter by min duration
+
           final int durationMs = item.duration ?? 0;
           if (durationMs > 0 && durationMs < (minAudioDurationSeconds * 1000)) {
             continue;
@@ -366,11 +593,24 @@ class MusicController extends ChangeNotifier {
           final filePath = item.data.isNotEmpty ? item.data : (item.uri ?? '');
           if (filePath.isEmpty) continue;
 
+          bool isExcluded = false;
+          for (final folder in _excludedFolders) {
+            if (filePath.startsWith(folder)) {
+              isExcluded = true;
+              break;
+            }
+          }
+          if (isExcluded) continue;
+
+          final storageKey = filePath.isNotEmpty ? filePath : 'device_${item.id}';
+          final playCount = _playCounts[storageKey] ?? _playCounts['device_${item.id}'] ?? 0;
+          final isFavorite = _favoriteSongKeys.contains(storageKey) || _favoriteSongKeys.contains('device_${item.id}');
+
           final id = 'phone_${item.id}_$i';
           final newSong = Song(
             id: id,
             deviceId: item.id,
-            title: item.title.toUpperCase(),
+            title: item.title,
             artist: item.artist ?? 'Phone Artist',
             album: item.album ?? 'Phone Album',
             duration: Duration(milliseconds: item.duration ?? 210000),
@@ -379,17 +619,63 @@ class MusicController extends ChangeNotifier {
             bpm: 120,
             genre: item.genre != null && item.genre!.isNotEmpty ? item.genre! : 'Unknown Genre',
             dateAdded: item.dateAdded,
+            dateModified: item.dateModified,
+            year: item.getMap['year'] is int ? item.getMap['year'] as int : int.tryParse(item.getMap['year']?.toString() ?? ''),
+            trackNumber: item.track,
             localFilePath: filePath,
             isLocal: true,
             lyrics: _getLyricsForLocalFile(filePath, item.id.toString()),
+            isFavorite: isFavorite,
+            playCount: playCount,
+            composer: item.composer,
+            fileSize: item.size,
+            fileExtension: item.fileExtension,
           );
           _allSongs.add(newSong);
           _invalidateMapsCache();
           phoneSongIds.add(id);
         }
 
+        _allSongs.insertAll(0, existingNonMediaStoreSongs);
+        _sortSongs();
+        
+        String? currentPlayingId;
+        if (_hasActivePlayback && _queue.isNotEmpty && _currentIndex < _queue.length) {
+          currentPlayingId = _queue[_currentIndex].id;
+        }
+
         _queue = List.from(_allSongs);
         _currentIndex = 0;
+        
+        if (currentPlayingId != null) {
+          final idx = _queue.indexWhere((s) => s.id == currentPlayingId);
+          if (idx != -1) {
+            _currentIndex = idx;
+          } else {
+
+            _hasActivePlayback = false;
+            _isPlaying = false;
+            _progress = 0.0;
+            _currentPosition = Duration.zero;
+            await _audioPlayer.stop();
+          }
+        } else if (_prefs != null && _prefs!.containsKey('last_played_song_id')) {
+          final lastId = _prefs!.getString('last_played_song_id');
+          final idx = _queue.indexWhere((s) => s.id == lastId);
+          if (idx != -1) {
+            _currentIndex = idx;
+            _hasActivePlayback = true;
+            
+            final lastPos = _prefs!.getInt('last_played_position') ?? 0;
+            if (lastPos > 0) {
+              _currentPosition = Duration(milliseconds: lastPos);
+              if (currentSong.duration.inMilliseconds > 0) {
+                _progress = (lastPos / currentSong.duration.inMilliseconds).clamp(0.0, 1.0);
+              }
+            }
+          }
+        }
+
         _updateNotificationMediaItem(currentSong);
 
         notifyListeners();
@@ -421,9 +707,13 @@ class MusicController extends ChangeNotifier {
         final name = f.name;
         final title = name.replaceAll(RegExp(r'\.(mp3|wav|m4a|aac|flac|ogg)$', caseSensitive: false), '');
         final id = 'local_${DateTime.now().millisecondsSinceEpoch}_$i';
+        final storageKey = path;
+        final playCount = _playCounts[storageKey] ?? 0;
+        final isFavorite = _favoriteSongKeys.contains(storageKey);
+
         final newSong = Song(
           id: id,
-          title: title.toUpperCase(),
+          title: title,
           artist: 'Local Device Track',
           album: 'My Device Storage',
           duration: const Duration(minutes: 3, seconds: 30),
@@ -434,6 +724,8 @@ class MusicController extends ChangeNotifier {
           localFilePath: path,
           isLocal: true,
           lyrics: _getLyricsForLocalFile(path, id),
+          isFavorite: isFavorite,
+          playCount: playCount,
         );
         _allSongs.insert(0, newSong);
         _invalidateMapsCache();
@@ -468,23 +760,90 @@ class MusicController extends ChangeNotifier {
     }
   }
 
+  void _setupIntentHandler() {
+    _intentChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onNewIntent') {
+        final String? path = call.arguments;
+        if (path != null) {
+          _handleExternalAudioFile(path);
+        }
+      }
+    });
+    
+
+    Future.delayed(const Duration(milliseconds: 500), () async {
+      try {
+        final String? initialPath = await _intentChannel.invokeMethod('getInitialIntent');
+        if (initialPath != null) {
+          _handleExternalAudioFile(initialPath);
+        }
+      } catch (e) {
+        debugPrint('Error getting initial intent: $e');
+      }
+    });
+  }
+
+  void _handleExternalAudioFile(String path) {
+    if (path.isEmpty) return;
+    
+
+    int existingIdx = _allSongs.indexWhere((s) => s.localFilePath == path || s.localFilePath == path.replaceFirst('file://', ''));
+    if (existingIdx != -1) {
+      playSong(_allSongs[existingIdx]);
+      return;
+    }
+    
+
+    final String cleanPath = path.replaceFirst('file://', '');
+    final name = cleanPath.split('/').last;
+    final title = name.replaceAll(RegExp(r'\.(mp3|wav|m4a|aac|flac|ogg|m4b|flv|amr|3gp)$', caseSensitive: false), '');
+    final id = 'external_${DateTime.now().millisecondsSinceEpoch}';
+    
+    final newSong = Song(
+      id: id,
+      title: title,
+      artist: 'External Audio',
+      album: 'Unknown Album',
+      duration: const Duration(minutes: 0, seconds: 0),
+      coverColor: const Color(0xFF00FFFF),
+      accentColor: const Color(0xFFFF0080),
+      bpm: 120,
+      genre: 'External',
+      localFilePath: cleanPath,
+      isLocal: true,
+      lyrics: _getLyricsForLocalFile(cleanPath, id),
+    );
+    
+    _allSongs.insert(0, newSong);
+    _invalidateMapsCache();
+    playSong(newSong);
+    notifyListeners();
+  }
+
 
   void togglePlay() {
-    _isPlaying = !_isPlaying;
     if (currentSong.isLocal && currentSong.localFilePath != null) {
-      if (_isPlaying) {
-        _audioPlayer.resume();
+      if (!_audioPlayer.playing) {
+        if (!_isSourceSet) {
+          _playCurrentSongAudio(resumeFromSaved: true);
+        } else {
+          _audioPlayer.play();
+        }
       } else {
         _audioPlayer.pause();
+        _prefs?.setInt('last_played_position', _currentPosition.inMilliseconds);
       }
     } else {
+      _isPlaying = !_isPlaying;
       if (_isPlaying) {
         _startPlaybackTicker();
       } else {
         _stopPlaybackTicker();
       }
     }
+    _isPlaying = isPlaying;
     _updateNotificationMediaItem(currentSong);
+    _updateWidget();
     notifyListeners();
   }
 
@@ -494,6 +853,7 @@ class MusicController extends ChangeNotifier {
     _audioPlayer.stop();
     _stopPlaybackTicker();
     _audioHandler?.syncPlayingState(false);
+    _updateWidget();
     notifyListeners();
   }
 
@@ -508,28 +868,31 @@ class MusicController extends ChangeNotifier {
     if (idx != -1) {
       _currentIndex = idx;
     } else {
-      _queue.insert(_currentIndex + 1, song);
-      _currentIndex++;
+      if (_queue.isEmpty) {
+        _queue.add(song);
+        _currentIndex = 0;
+      } else {
+        _queue.insert(_currentIndex + 1, song);
+        _currentIndex++;
+      }
     }
     _addToHistory(song);
     _playCurrentSongAudio();
   }
 
-  Future<void> _playLocalAudioFile(String path) async {
+  Future<void> _playLocalAudioFile(String path, {Duration? startPosition}) async {
     try {
-      await _audioPlayer.stop();
       if (path.startsWith('content://') || path.startsWith('http://') || path.startsWith('https://')) {
-        await _audioPlayer.play(UrlSource(path));
+        await _audioPlayer.setUrl(path);
       } else {
-        await _audioPlayer.play(DeviceFileSource(path));
+        await _audioPlayer.setFilePath(path);
       }
+      if (startPosition != null) {
+        await _audioPlayer.seek(startPosition);
+      }
+      await _audioPlayer.play();
     } catch (e) {
-      debugPrint('Primary audio playback error for $path: $e');
-      try {
-        await _audioPlayer.play(UrlSource(path));
-      } catch (e2) {
-        debugPrint('Fallback audio playback error for $path: $e2');
-      }
+      debugPrint('Audio playback error for $path: $e');
     }
   }
 
@@ -539,25 +902,41 @@ class MusicController extends ChangeNotifier {
     if (_history.length > 30) _history.removeLast();
   }
 
-  void _playCurrentSongAudio() {
+  int _playbackRequestId = 0;
+
+  Future<void> _playCurrentSongAudio({bool resumeFromSaved = false}) async {
     _isPlaying = true;
-    _progress = 0.0;
-    _currentPosition = Duration.zero;
-    _hasIncrementedPlayCount = false;
-    _audioPlayer.stop();
+    _isSourceSet = true;
+    if (!resumeFromSaved) {
+      _progress = 0.0;
+      _currentPosition = Duration.zero;
+      _hasIncrementedPlayCount = false;
+    }
+    _prefs?.setString('last_played_song_id', currentSong.id);
+    
+    notifyListeners();
+
+    final int requestId = ++_playbackRequestId;
+    
+    _updateNotificationMediaItem(currentSong);
+    _updateWidget();
+    
     if (currentSong.isLocal && currentSong.localFilePath != null) {
       _stopPlaybackTicker();
-      _playLocalAudioFile(currentSong.localFilePath!);
+      if (requestId == _playbackRequestId) {
+        await _playLocalAudioFile(currentSong.localFilePath!, startPosition: resumeFromSaved ? _currentPosition : null);
+      }
     } else {
       _startPlaybackTicker();
     }
-    _updateNotificationMediaItem(currentSong);
     
-    if (currentSong.lyrics.isEmpty && currentSong.deviceId != null) {
-      fetchLyricsFromInternet(currentSong);
-    }
-
-    notifyListeners();
+    Future.delayed(const Duration(milliseconds: 400), () {
+      if (requestId == _playbackRequestId) {
+        if (currentSong.lyrics.isEmpty && currentSong.deviceId != null) {
+          fetchLyricsFromInternet(currentSong);
+        }
+      }
+    });
   }
 
   void nextSong() {
@@ -609,8 +988,13 @@ class MusicController extends ChangeNotifier {
     int totalMs = currentSong.duration.inMilliseconds;
     _currentPosition = Duration(milliseconds: (totalMs * _progress).toInt());
     if (currentSong.isLocal) {
-      _audioPlayer.seek(_currentPosition);
+      try {
+        _audioPlayer.seek(_currentPosition);
+      } catch (e) {
+        debugPrint('Seek error: $e');
+      }
     }
+    _audioHandler?.syncPlayingState(_isPlaying, position: _currentPosition);
     notifyListeners();
   }
 
@@ -621,13 +1005,19 @@ class MusicController extends ChangeNotifier {
     _currentPosition = Duration(milliseconds: currentMs);
     _progress = currentMs / totalMs;
     if (currentSong.isLocal) {
-      _audioPlayer.seek(_currentPosition);
+      try {
+        _audioPlayer.seek(_currentPosition);
+      } catch (e) {
+        debugPrint('SeekBySeconds error: $e');
+      }
     }
+    _audioHandler?.syncPlayingState(_isPlaying, position: _currentPosition);
     notifyListeners();
   }
 
   void toggleShuffle() {
     _isShuffle = !_isShuffle;
+    _prefs?.setBool('shuffle_mode', _isShuffle);
     notifyListeners();
   }
 
@@ -639,6 +1029,7 @@ class MusicController extends ChangeNotifier {
     } else {
       _repeatMode = RepeatMode.off;
     }
+    _prefs?.setInt('repeat_mode', _repeatMode.index);
     notifyListeners();
   }
 
@@ -652,7 +1043,7 @@ class MusicController extends ChangeNotifier {
       if (filePath.isNotEmpty && !filePath.startsWith('http')) {
         final lastDot = filePath.lastIndexOf('.');
         if (lastDot != -1) {
-          final lrcPath = filePath.substring(0, lastDot) + '.lrc';
+          final lrcPath = '${filePath.substring(0, lastDot)}.lrc';
           final lrcFile = File(lrcPath);
           if (lrcFile.existsSync()) {
             return _parseLrc(lrcFile.readAsStringSync());
@@ -718,9 +1109,21 @@ class MusicController extends ChangeNotifier {
 
   bool _isFetchingLyrics = false;
   bool get isFetchingLyrics => _isFetchingLyrics;
+  
+  final Set<int> _lyricsNotFoundDeviceIds = {};
 
   Future<void> fetchLyricsFromInternet(Song song) async {
     if (song.deviceId == null) return;
+    if (_lyricsNotFoundDeviceIds.contains(song.deviceId!)) return;
+    if (_isFetchingLyrics) return;
+
+    final cachedLyrics = _prefs?.getString('lyrics_${song.deviceId}');
+    if (cachedLyrics != null && cachedLyrics.isNotEmpty) {
+      song.lyrics = _parseLrc(cachedLyrics);
+      notifyListeners();
+      return;
+    }
+
     _isFetchingLyrics = true;
     notifyListeners();
 
@@ -738,7 +1141,7 @@ class MusicController extends ChangeNotifier {
 
       final response = await http.get(url).timeout(const Duration(seconds: 15));
       if (response.statusCode == 200) {
-        final List<dynamic> dataList = jsonDecode(response.body);
+        final List<dynamic> dataList = jsonDecode(response.body) as List<dynamic>;
         
         String? bestSynced;
         String? bestPlain;
@@ -762,7 +1165,11 @@ class MusicController extends ChangeNotifier {
             time: Duration(seconds: i * 5),
             text: lines[i].trim(),
           ));
+        } else {
+          _lyricsNotFoundDeviceIds.add(song.deviceId!);
         }
+      } else if (response.statusCode == 404) {
+        _lyricsNotFoundDeviceIds.add(song.deviceId!);
       }
 
     } catch (e) {
@@ -774,7 +1181,6 @@ class MusicController extends ChangeNotifier {
   }
 
 
-
   void setVolume(double val) {
     _volume = val.clamp(0.0, 1.0);
     final int systemVol = (_volume * _maxSystemVolume).round();
@@ -784,6 +1190,13 @@ class MusicController extends ChangeNotifier {
 
   void toggleFavorite(Song song) {
     song.isFavorite = !song.isFavorite;
+    final key = _getSongStorageKey(song);
+    if (song.isFavorite) {
+      _favoriteSongKeys.add(key);
+    } else {
+      _favoriteSongKeys.remove(key);
+    }
+    _saveFavorites();
     notifyListeners();
   }
 
@@ -830,6 +1243,54 @@ class MusicController extends ChangeNotifier {
     setSurround(0.0);
   }
 
+  Map<String, int> _playCounts = {};
+  Set<String> _favoriteSongKeys = {};
+
+  String _getSongStorageKey(Song song) {
+    if (song.localFilePath != null && song.localFilePath!.isNotEmpty) {
+      return song.localFilePath!;
+    }
+    if (song.deviceId != null) {
+      return 'device_${song.deviceId}';
+    }
+    return song.id;
+  }
+
+  void _loadPersistedSongData() {
+    if (_prefs == null) return;
+    try {
+      final playCountsStr = _prefs!.getString('song_play_counts');
+      if (playCountsStr != null && playCountsStr.isNotEmpty) {
+        final Map<String, dynamic> decoded = jsonDecode(playCountsStr);
+        _playCounts = decoded.map((k, v) => MapEntry(k, (v as num).toInt()));
+      }
+      final favsList = _prefs!.getStringList('user_favorites');
+      if (favsList != null) {
+        _favoriteSongKeys = favsList.toSet();
+      }
+    } catch (e) {
+      debugPrint('Error loading persisted song data: $e');
+    }
+  }
+
+  void _savePlayCounts() {
+    if (_prefs == null) return;
+    try {
+      _prefs!.setString('song_play_counts', jsonEncode(_playCounts));
+    } catch (e) {
+      debugPrint('Error saving play counts: $e');
+    }
+  }
+
+  void _saveFavorites() {
+    if (_prefs == null) return;
+    try {
+      _prefs!.setStringList('user_favorites', _favoriteSongKeys.toList());
+    } catch (e) {
+      debugPrint('Error saving favorites: $e');
+    }
+  }
+
   void _savePlaylists() {
     if (_prefs == null) return;
     final jsonList = _playlists.map((p) => p.toJson()).toList();
@@ -854,7 +1315,7 @@ class MusicController extends ChangeNotifier {
     _playlists.add(
       Playlist(
         id: newId,
-        name: name.toUpperCase(),
+        name: name,
         description: description,
         coverColor: color,
         icon: icon,
@@ -975,7 +1436,7 @@ class MusicController extends ChangeNotifier {
         _currentPosition = Duration(milliseconds: newMs);
         _progress = newMs / totalMs;
       }
-      notifyListeners();
+      positionNotifier.value = PositionData(_currentPosition, _progress);
     });
   }
 
@@ -987,33 +1448,7 @@ class MusicController extends ChangeNotifier {
   Future<void> _updateNotificationMediaItem(Song song) async {
     String? artUriStr;
     if (song.deviceId != null) {
-      try {
-        Uint8List? bytes = CachedArtworkWidget.cache[song.deviceId!];
-        if (bytes == null && song.localFilePath != null) {
-          try {
-            final tag = await AudioTags.read(song.localFilePath!);
-            if (tag != null && tag.pictures.isNotEmpty) {
-              bytes = tag.pictures.first.bytes;
-            }
-          } catch (_) {}
-        }
-        if (bytes == null) {
-          bytes = await OnAudioQuery().queryArtwork(
-            song.deviceId!,
-            ArtworkType.AUDIO,
-            format: ArtworkFormat.JPEG,
-            size: 400,
-            quality: 90,
-          );
-        }
-        if (bytes != null && bytes.isNotEmpty) {
-          final file = File('${Directory.systemTemp.path}/cover_${song.deviceId}_${song.artVersion}.jpg');
-          await file.writeAsBytes(bytes);
-          artUriStr = Uri.file(file.path).toString();
-        }
-      } catch (e) {
-        debugPrint('Error loading cover art for notification: $e');
-      }
+      artUriStr = 'content://media/external/audio/media/${song.deviceId}/albumart';
     }
 
     _audioHandler?.setCurrentMediaItem(
@@ -1024,7 +1459,7 @@ class MusicController extends ChangeNotifier {
       duration: song.duration,
       artUri: artUriStr,
     );
-    _audioHandler?.syncPlayingState(_isPlaying, position: _currentPosition);
+    _audioHandler?.syncPlayingState(isPlaying, position: _currentPosition);
   }
 
   Future<bool> deleteSong(Song song) async {
@@ -1055,6 +1490,41 @@ class MusicController extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Error deleting song: $e');
+      return false;
+    }
+  }
+
+  Future<bool> deleteSongs(List<Song> songs) async {
+    try {
+      final paths = songs.map((s) => s.localFilePath).where((p) => p != null && p.isNotEmpty).cast<String>().toList();
+      if (paths.isNotEmpty) {
+        final bool deleted = await const MethodChannel('com.vox.music/ringtone').invokeMethod('deleteSongs', {'paths': paths});
+        if (!deleted) {
+          return false;
+        }
+      }
+      
+      final songIds = songs.map((s) => s.id).toSet();
+      _allSongs.removeWhere((s) => songIds.contains(s.id));
+      _invalidateMapsCache();
+      
+      for (var pl in _playlists) {
+        pl.songIds.removeWhere((id) => songIds.contains(id));
+      }
+      
+      if (_queue.isNotEmpty && songIds.contains(currentSong.id)) {
+        if (_queue.where((s) => !songIds.contains(s.id)).isNotEmpty) {
+          nextSong();
+        } else {
+          stopSong();
+        }
+      }
+      
+      _queue.removeWhere((s) => songIds.contains(s.id));
+      notifyListeners();
+      return true;
+    } catch (e) {
+      debugPrint('Error bulk deleting songs: $e');
       return false;
     }
   }
@@ -1110,9 +1580,13 @@ class MusicController extends ChangeNotifier {
         
         if (song.deviceId != null) {
           if (newCoverArtBytes != null) {
-            CachedArtworkWidget.cache[song.deviceId!] = newCoverArtBytes;
+            CachedArtworkWidget.cache.removeWhere((k, v) => k.startsWith('${song.deviceId!}_'));
+            CachedArtworkWidget.cache['${song.deviceId!}_800'] = newCoverArtBytes;
+            CachedArtworkWidget.cache['${song.deviceId!}_150'] = newCoverArtBytes;
           } else if (pictures.isNotEmpty) {
-            CachedArtworkWidget.cache[song.deviceId!] = pictures.first.bytes;
+            CachedArtworkWidget.cache.removeWhere((k, v) => k.startsWith('${song.deviceId!}_'));
+            CachedArtworkWidget.cache['${song.deviceId!}_800'] = pictures.first.bytes;
+            CachedArtworkWidget.cache['${song.deviceId!}_150'] = pictures.first.bytes;
           }
           song.artVersion++;
         }
@@ -1164,7 +1638,38 @@ class MusicController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _updateWidget() async {
+    if (_queue.isEmpty) return;
+    try {
+      debugPrint('VoxWidget: _updateWidget called for ${currentSong.title}, isPlaying=$isPlaying');
+      await HomeWidget.saveWidgetData<String>('title', currentSong.title);
+      await HomeWidget.saveWidgetData<String>('artist', currentSong.artist);
+      await HomeWidget.saveWidgetData<bool>('isPlaying', isPlaying);
+      await HomeWidget.saveWidgetData<bool>('isFavorite', currentSong.isFavorite);
+      await HomeWidget.saveWidgetData<int>('songId', currentSong.deviceId ?? int.tryParse(currentSong.id) ?? 0);
+      await HomeWidget.saveWidgetData<int>('sortType', _sortType.index);
+
+      final sortedIndex = _allSongs.indexWhere(
+        (s) => s.id == currentSong.id || (s.deviceId != null && currentSong.deviceId != null && s.deviceId == currentSong.deviceId),
+      );
+      await HomeWidget.saveWidgetData<int>('currentSongIndex', sortedIndex >= 0 ? sortedIndex : 0);
+      
+      int progressPercent = 0;
+      if (currentSong.duration.inMilliseconds > 0) {
+        progressPercent = ((currentPosition.inMilliseconds / currentSong.duration.inMilliseconds) * 100).clamp(0, 100).toInt();
+      }
+      await HomeWidget.saveWidgetData<int>('progress', progressPercent);
+      await HomeWidget.updateWidget(name: 'ListWidgetProvider');
+      await HomeWidget.updateWidget(name: 'SimpleWidgetProvider');
+      debugPrint('VoxWidget: _updateWidget completed successfully');
+    } catch (e) {
+      debugPrint('VoxWidget: Error updating widget: $e');
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _playbackTimer?.cancel();
     _sleepTimer?.cancel();
     _audioPlayer.dispose();

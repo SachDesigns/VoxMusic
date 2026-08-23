@@ -22,6 +22,7 @@ class Song {
   int? year;
   int? trackNumber;
   int? dateAdded;
+  int? dateModified;
   final String? audioUrl;
   final String? localFilePath;
   final bool isLocal;
@@ -29,6 +30,9 @@ class Song {
   bool isFavorite;
   int playCount;
   int artVersion;
+  String? composer;
+  int? fileSize;
+  String? fileExtension;
 
   Song({
     required this.id,
@@ -45,6 +49,7 @@ class Song {
     this.year,
     this.trackNumber,
     this.dateAdded,
+    this.dateModified,
     this.audioUrl,
     this.localFilePath,
     this.isLocal = false,
@@ -52,6 +57,9 @@ class Song {
     this.isFavorite = false,
     this.playCount = 0,
     this.artVersion = 0,
+    this.composer,
+    this.fileSize,
+    this.fileExtension,
   });
 }
 
@@ -87,10 +95,11 @@ class Playlist {
         name: json['name'],
         description: json['description'] ?? '',
         coverColor: Color(json['coverColor'] ?? 0xFF43E6D5),
-        icon: IconData(
-          json['iconCode'] ?? Icons.album.codePoint,
-          fontFamily: json['iconFontFamily'] ?? 'MaterialIcons',
-        ),
+        icon: json['iconCode'] == Icons.favorite.codePoint 
+            ? Icons.favorite 
+            : json['iconCode'] == Icons.queue_music.codePoint 
+                ? Icons.queue_music 
+                : Icons.album,
         songIds: List<String>.from(json['songIds'] ?? []),
       );
 }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
 
@@ -38,6 +37,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     final bands = widget.controller.eqBands;
 
     return Scaffold(
+      extendBody: true,
       backgroundColor: pal.bg,
       body: SafeArea(
         child: Column(
@@ -68,7 +68,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     ),
                     child: Text(
                       'STUDIO EQUALIZER',
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontWeight: FontWeight.w900,
                         letterSpacing: 2.0,
                         fontSize: 13,
@@ -93,7 +93,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                   children: [
                     Text(
                       'SELECT EQ PRESET',
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
                         color: pal.text,
@@ -105,7 +105,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: presets.keys.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              separatorBuilder: (context, index) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
                 final presetName = presets.keys.elementAt(index);
                 final isSelected = widget.controller.activeEqPresetName == presetName;
@@ -129,7 +129,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     child: Center(
                       child: Text(
                         presetName.toUpperCase(),
-                        style: GoogleFonts.epilogue(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 12,
                           color: isSelected ? pal.dark : pal.text,
@@ -156,7 +156,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     Expanded(
                       child: Text(
                         '7-BAND EQUALIZER',
-                        style: GoogleFonts.epilogue(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
                           fontSize: 14,
                           color: pal.text,
@@ -197,7 +197,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                           children: [
                             Text(
                               '${val >= 0 ? '+' : ''}${val.toInt()}',
-                              style: GoogleFonts.epilogue(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 11,
                                 color: pal.text,
@@ -225,7 +225,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                             Text(
                               frequencies[index].replaceAll(' ', '\n'),
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.epilogue(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w800,
                                 fontSize: 11,
                                 height: 1.2,
@@ -245,7 +245,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
 
           Text(
             'SPACE & SPATIAL AUDIO FX',
-            style: GoogleFonts.epilogue(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w900,
               color: pal.text,
@@ -264,7 +264,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     Expanded(
                       child: Text(
                         '3D VIRTUAL SURROUND SOUND',
-                        style: GoogleFonts.epilogue(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
                           color: Colors.white,
                           fontSize: 13,
@@ -273,7 +273,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     ),
                     Text(
                       '${(widget.controller.surroundLevel * 100).toInt()}%',
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontWeight: FontWeight.w900,
                         color: pal.yellow,
                       ),
@@ -294,7 +294,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     Expanded(
                       child: Text(
                         'CONCERT HALL REVERB',
-                        style: GoogleFonts.epilogue(
+                        style: TextStyle(
                           fontWeight: FontWeight.w900,
                           color: Colors.white,
                           fontSize: 13,
@@ -303,7 +303,7 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
                     ),
                     Text(
                       '${(widget.controller.reverbLevel * 100).toInt()}%',
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontWeight: FontWeight.w900,
                         color: pal.cyan,
                       ),
@@ -330,3 +330,5 @@ class _EqualizerScreenState extends State<EqualizerScreen> {
     );
   }
 }
+
+

@@ -1,7 +1,7 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:on_audio_query/on_audio_query.dart';
+import 'package:flutter/services.dart';
+import '../services/music_controller.dart';
 import '../models/song_model.dart';
 
 
@@ -51,6 +51,11 @@ class VoxCard extends StatelessWidget {
 
     if (onTap != null || onLongPress != null) {
       return GestureDetector(
+        onTapDown: (_) {
+          if (MusicController.globalHapticsEnabled) {
+            HapticFeedback.mediumImpact();
+          }
+        },
         onTap: onTap,
         onLongPress: onLongPress,
         child: content,
@@ -74,7 +79,7 @@ class VoxIconButton extends StatefulWidget {
     super.key,
     required this.icon,
     required this.onTap,
-    this.color = const Color(0xFFFFFFFF), // cardBg replacement needed manually if used
+    this.color = const Color(0xFFFFFFFF),
     this.iconColor = const Color(0xFF111111),
     this.borderColor = const Color(0xFF111111),
     this.size = 44,
@@ -92,7 +97,12 @@ class _VoxIconButtonState extends State<VoxIconButton> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: (_) => setState(() => isPressed = true),
+      onTapDown: (_) {
+        if (MusicController.globalHapticsEnabled) {
+          HapticFeedback.mediumImpact();
+        }
+        setState(() => isPressed = true);
+      },
       onTapUp: (_) {
         setState(() => isPressed = false);
         widget.onTap();
@@ -157,7 +167,12 @@ class _VoxButtonState extends State<VoxButton> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: (_) => setState(() => isPressed = true),
+      onTapDown: (_) {
+        if (MusicController.globalHapticsEnabled) {
+          HapticFeedback.lightImpact();
+        }
+        setState(() => isPressed = true);
+      },
       onTapUp: (_) {
         setState(() => isPressed = false);
         widget.onTap();
@@ -195,7 +210,7 @@ class _VoxButtonState extends State<VoxButton> {
             ],
             Text(
               widget.text.toUpperCase(),
-              style: GoogleFonts.epilogue(
+              style: TextStyle(
                 fontWeight: FontWeight.w900,
                 fontSize: 14,
                 letterSpacing: 1.2,
@@ -234,7 +249,7 @@ class VoxBadge extends StatelessWidget {
       ),
       child: Text(
         text.toUpperCase(),
-        style: GoogleFonts.epilogue(
+        style: TextStyle(
           fontWeight: FontWeight.w900,
           fontSize: 10,
           letterSpacing: 1.0,
@@ -370,6 +385,8 @@ class VoxSongCover extends StatelessWidget {
                 id: song.deviceId!,
                 width: size,
                 height: size,
+                decodeSize: (size * 3).toInt().clamp(200, 800),
+                decodeQuality: 90,
                 nullArtworkWidget: _buildVoxArt(),
               )
             : _buildVoxArt(),
@@ -398,6 +415,8 @@ class CachedArtworkWidget extends StatefulWidget {
   final double width;
   final double height;
   final Widget nullArtworkWidget;
+  final int decodeSize;
+  final int decodeQuality;
 
   const CachedArtworkWidget({
     super.key,
@@ -405,9 +424,12 @@ class CachedArtworkWidget extends StatefulWidget {
     required this.width,
     required this.height,
     required this.nullArtworkWidget,
+    this.decodeSize = 500,
+    this.decodeQuality = 90,
   });
 
-  static final Map<int, Uint8List?> cache = {};
+  static final Map<String, Uint8List?> cache = {};
+  static final Map<String, Future<Uint8List?>> _inFlight = {};
 
   @override
   State<CachedArtworkWidget> createState() => _CachedArtworkWidgetState();
@@ -416,6 +438,8 @@ class CachedArtworkWidget extends StatefulWidget {
 class _CachedArtworkWidgetState extends State<CachedArtworkWidget> {
   Uint8List? _bytes;
   bool _loaded = false;
+
+  String get _cacheKey => '${widget.id}_${widget.decodeSize}';
 
   @override
   void initState() {
@@ -426,45 +450,54 @@ class _CachedArtworkWidgetState extends State<CachedArtworkWidget> {
   @override
   void didUpdateWidget(covariant CachedArtworkWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.id != widget.id) {
+    if (oldWidget.id != widget.id || oldWidget.decodeSize != widget.decodeSize) {
       _loadArtwork();
     }
   }
 
   Future<void> _loadArtwork() async {
-    if (CachedArtworkWidget.cache.containsKey(widget.id)) {
-      if (mounted) {
+    if (CachedArtworkWidget.cache.containsKey(_cacheKey)) {
+      if (mounted && (_bytes == null || !_loaded)) {
         setState(() {
-          _bytes = CachedArtworkWidget.cache[widget.id];
+          _bytes = CachedArtworkWidget.cache[_cacheKey];
           _loaded = true;
         });
       }
       return;
     }
 
-    final bytes = await OnAudioQuery().queryArtwork(
-      widget.id,
-      ArtworkType.AUDIO,
-      format: ArtworkFormat.JPEG,
-      size: 400,
-      quality: 90,
-    );
+    try {
+      final Future<Uint8List?> future = CachedArtworkWidget._inFlight.putIfAbsent(
+        _cacheKey,
+        () => OnAudioQuery().queryArtwork(
+          widget.id,
+          ArtworkType.AUDIO,
+          format: ArtworkFormat.JPEG,
+          size: widget.decodeSize,
+          quality: widget.decodeQuality,
+        ),
+      );
 
-    CachedArtworkWidget.cache[widget.id] = bytes;
-    if (mounted) {
-      setState(() {
-        _bytes = bytes;
-        _loaded = true;
-      });
+      final bytes = await future;
+      CachedArtworkWidget._inFlight.remove(_cacheKey);
+      CachedArtworkWidget.cache[_cacheKey] = bytes;
+      if (mounted) {
+        setState(() {
+          _bytes = bytes;
+          _loaded = true;
+        });
+      }
+    } catch (_) {
+      CachedArtworkWidget._inFlight.remove(_cacheKey);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_loaded && !CachedArtworkWidget.cache.containsKey(widget.id)) {
+    if (!_loaded && !CachedArtworkWidget.cache.containsKey(_cacheKey)) {
       return widget.nullArtworkWidget;
     }
-    final data = _bytes ?? CachedArtworkWidget.cache[widget.id];
+    final data = _bytes ?? CachedArtworkWidget.cache[_cacheKey];
     if (data == null || data.isEmpty) {
       return widget.nullArtworkWidget;
     }
@@ -474,6 +507,7 @@ class _CachedArtworkWidgetState extends State<CachedArtworkWidget> {
       height: widget.height,
       fit: BoxFit.cover,
       gaplessPlayback: true,
+      filterQuality: FilterQuality.high,
     );
   }
 }
@@ -546,7 +580,7 @@ class VoxSongRow extends StatelessWidget {
               children: [
                 Text(
                   song.title,
-                  style: GoogleFonts.epilogue(fontWeight: FontWeight.w900, color: rowTextColor),
+                  style: TextStyle(fontWeight: FontWeight.w900, color: rowTextColor),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -559,7 +593,7 @@ class VoxSongRow extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
           IconButton(
             icon: Icon(Icons.more_vert, color: rowTextColor),
             onPressed: onMoreTap,
@@ -569,3 +603,5 @@ class VoxSongRow extends StatelessWidget {
     );
   }
 }
+
+

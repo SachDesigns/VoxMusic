@@ -6,6 +6,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
+import android.os.Bundle
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -14,6 +15,32 @@ class MainActivity : AudioServiceFragmentActivity() {
     private val AUDIO_CHANNEL = "com.Vox.player/audio_devices"
     private val RINGTONE_CHANNEL = "com.vox.music/ringtone"
     private val EQ_CHANNEL = "com.vox.music/eq"
+    private val INTENT_CHANNEL = "com.vox.music/intent"
+
+    private var initialIntentData: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            intent?.data?.let { uri ->
+                initialIntentData = getRealPathFromURI(this, uri)
+            }
+        }
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_VIEW) {
+            val uri = intent.data
+            if (uri != null) {
+                val realPath = getRealPathFromURI(this, uri)
+                flutterEngine?.let {
+                    MethodChannel(it.dartExecutor.binaryMessenger, INTENT_CHANNEL)
+                        .invokeMethod("onNewIntent", realPath)
+                }
+            }
+        }
+    }
 
     private var equalizer: android.media.audiofx.Equalizer? = null
     private var virtualizer: android.media.audiofx.Virtualizer? = null
@@ -58,6 +85,15 @@ class MainActivity : AudioServiceFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, INTENT_CHANNEL).setMethodCallHandler { call, result ->
+            if (call.method == "getInitialIntent") {
+                result.success(initialIntentData)
+                initialIntentData = null
+            } else {
+                result.notImplemented()
+            }
+        }
 
         try {
             equalizer = android.media.audiofx.Equalizer(0, 0)
@@ -231,6 +267,66 @@ class MainActivity : AudioServiceFragmentActivity() {
                         result.error("ERROR", e.message, null)
                     }
                 }
+                "deleteSongs" -> {
+                    val paths = call.argument<List<String>>("paths")
+                    if (paths == null || paths.isEmpty()) {
+                        result.error("ERROR", "Paths are null or empty", null)
+                        return@setMethodCallHandler
+                    }
+                    val uris = mutableListOf<android.net.Uri>()
+                    val filesToDelete = mutableListOf<java.io.File>()
+
+                    for (path in paths) {
+                        val mediaUri = getMediaUri(path)
+                        if (mediaUri != null) {
+                            uris.add(mediaUri)
+                        } else {
+                            filesToDelete.add(java.io.File(path))
+                        }
+                    }
+
+                    for (file in filesToDelete) {
+                        if (file.exists()) {
+                            try { file.delete() } catch(e: Exception) {}
+                        }
+                    }
+
+                    if (uris.isEmpty()) {
+                        result.success(true)
+                        return@setMethodCallHandler
+                    }
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        try {
+                            val intentSender = android.provider.MediaStore.createDeleteRequest(contentResolver, uris).intentSender
+                            pendingResult = result
+                            startIntentSenderForResult(intentSender, DELETE_REQUEST_CODE, null, 0, 0, 0, null)
+                        } catch(ex: Exception) {
+                            result.success(false)
+                        }
+                    } else {
+                        var allSuccess = true
+                        for (uri in uris) {
+                            try {
+                                val deletedRows = contentResolver.delete(uri, null, null)
+                                if (deletedRows <= 0) allSuccess = false
+                            } catch (e: SecurityException) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    val recoverableException = e as? android.app.RecoverableSecurityException
+                                    if (recoverableException != null) {
+                                        pendingResult = result
+                                        startIntentSenderForResult(recoverableException.userAction.actionIntent.intentSender, DELETE_REQUEST_CODE, null, 0, 0, 0, null)
+                                        return@setMethodCallHandler
+                                    }
+                                }
+                                allSuccess = false
+                            } catch (e: Exception) {
+                                allSuccess = false
+                            }
+                        }
+                        result.success(allSuccess)
+                    }
+                }
                 "deleteSong" -> {
                     val path = call.argument<String>("path")
                     if (path == null) {
@@ -316,8 +412,40 @@ class MainActivity : AudioServiceFragmentActivity() {
                     }
                     result.success(true)
                 }
+                "showToast" -> {
+                    val message = call.argument<String>("message")
+                    android.widget.Toast.makeText(this@MainActivity, message, android.widget.Toast.LENGTH_LONG).show()
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun getRealPathFromURI(context: Context, uri: android.net.Uri): String? {
+        if (uri.scheme == "file") return uri.path
+        
+        try {
+            val cursor = context.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.DATA), null, null, null)
+            if (cursor != null) {
+                if (cursor.moveToFirst()) {
+                    val columnIndex = cursor.getColumnIndexOrThrow(android.provider.MediaStore.MediaColumns.DATA)
+                    val path = cursor.getString(columnIndex)
+                    cursor.close()
+                    if (path != null) return path
+                }
+                cursor.close()
+            }
+        } catch (e: Exception) {}
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
+            val takeFlags = android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, takeFlags)
+            } catch (e: SecurityException) {
+                // Ignore if we can't take persistable permission
+            }
+        }
+        return uri.toString()
     }
 }

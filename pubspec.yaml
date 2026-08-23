@@ -2,7 +2,7 @@ name: vox_music
 description: "A new Flutter project."
 
 publish_to: 'none'
-version: 1.0.0+100
+version: 1.2.0+120
 
 environment:
   sdk: ^3.10.0
@@ -13,7 +13,7 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   google_fonts: ^6.1.0
-  audioplayers: ^6.0.0
+  just_audio: ^0.9.40
   file_picker: ^8.0.0
   on_audio_query: ^2.9.0
   permission_handler: ^11.3.0
@@ -22,6 +22,9 @@ dependencies:
   audiotags: ^1.4.5
   http: ^1.6.0
   shared_preferences: ^2.5.5
+  url_launcher: ^6.3.2
+  home_widget: ^0.9.3
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:
@@ -31,3 +34,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - google_fonts/

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/song_model.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
@@ -39,16 +38,9 @@ class LibraryScreenState extends State<LibraryScreen> {
   Widget build(BuildContext context) {
     final pal = widget.controller.currentPalette;
 
-    if (selectedPlaylist != null) {
-      return _buildPlaylistDetail(context, selectedPlaylist!, pal);
-    }
-    if (activeSpecialCollection != null) {
-      return _buildSpecialCollectionDetail(context, activeSpecialCollection!, pal);
-    }
-
     final playlists = widget.controller.playlists;
 
-    return SingleChildScrollView(
+    Widget listWidget = SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 180),
       child: Column(
@@ -65,7 +57,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               const SizedBox(height: 14),
               Text(
                 'MY LIBRARY',
-                style: GoogleFonts.epilogue(
+                style: TextStyle(
                   fontSize: 26,
                   fontWeight: FontWeight.w900,
                   color: pal.text,
@@ -87,15 +79,6 @@ class LibraryScreenState extends State<LibraryScreen> {
           ),
           const SizedBox(height: 12),
           _buildSpecialCollectionCard(
-            title: 'RECENTLY ADDED',
-            icon: Icons.history,
-            cardColor: pal.yellow,
-            iconColor: pal.dark,
-            pal: pal,
-            onTap: () => setState(() => activeSpecialCollection = 'RECENTLY ADDED'),
-          ),
-          const SizedBox(height: 12),
-          _buildSpecialCollectionCard(
             title: 'MOST PLAYED',
             icon: Icons.local_fire_department,
             cardColor: pal.cyan,
@@ -110,7 +93,7 @@ class LibraryScreenState extends State<LibraryScreen> {
             children: [
               Text(
                 'PLAYLISTS',
-                style: GoogleFonts.epilogue(
+                style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
                   color: pal.text,
@@ -138,7 +121,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                 child: Text(
                   'No custom playlists yet! Tap + CREATE above to make your first mix.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 14,
                     color: pal.text,
@@ -151,7 +134,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: playlists.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 14),
+              separatorBuilder: (context, index) => const SizedBox(height: 14),
               itemBuilder: (context, idx) {
                 final pl = playlists[idx];
                 return VoxCard(
@@ -177,7 +160,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                           children: [
                             Text(
                               pl.name,
-                              style: GoogleFonts.epilogue(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 16,
                                 color: pal.text,
@@ -215,6 +198,21 @@ class LibraryScreenState extends State<LibraryScreen> {
         ],
       ),
     );
+
+    return IndexedStack(
+      index: selectedPlaylist != null ? 1 : (activeSpecialCollection != null ? 2 : 0),
+      children: [
+        listWidget,
+        if (selectedPlaylist != null)
+          _buildPlaylistDetail(context, selectedPlaylist!, pal)
+        else
+          const SizedBox.shrink(),
+        if (activeSpecialCollection != null)
+          _buildSpecialCollectionDetail(context, activeSpecialCollection!, pal)
+        else
+          const SizedBox.shrink(),
+      ],
+    );
   }
 
   Widget _buildSpecialCollectionCard({
@@ -249,7 +247,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               children: [
                 Text(
                   title,
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 18,
                     color: title == 'FAVORITE TRACKS' ? Colors.white : pal.dark,
@@ -278,10 +276,6 @@ class LibraryScreenState extends State<LibraryScreen> {
       songs = all.where((s) => s.isFavorite).toList();
       icon = Icons.favorite;
       coverColor = pal.pink;
-    } else if (title == 'RECENTLY ADDED') {
-      songs = List<Song>.from(all)..sort((a, b) => (b.dateAdded ?? 0).compareTo(a.dateAdded ?? 0));
-      icon = Icons.history;
-      coverColor = pal.yellow;
     } else {
       songs = List<Song>.from(all)..sort((a, b) => b.playCount.compareTo(a.playCount));
       icon = Icons.local_fire_department;
@@ -303,45 +297,47 @@ class LibraryScreenState extends State<LibraryScreen> {
                   color: Colors.white,
                   textColor: pal.dark,
                   borderColor: pal.dark,
+                  height: 40,
                   onTap: () => setState(() => activeSpecialCollection = null),
                 ),
                 const SizedBox(height: 20),
                 VoxCard(
                   color: coverColor,
                   borderColor: pal.dark,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
                       Container(
-                        width: 58,
-                        height: 58,
+                        width: 46,
+                        height: 46,
                         decoration: BoxDecoration(
                           color: pal.cardBg,
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(10),
                           border: Border.all(color: pal.text, width: 2.5),
                         ),
-                        child: Icon(icon, size: 32, color: pal.text),
+                        child: Icon(icon, size: 24, color: pal.text),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               title,
-                              style: GoogleFonts.epilogue(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w900,
-                                fontSize: 26,
+                                fontSize: 20,
                                 color: title == 'FAVORITE TRACKS' ? Colors.white : pal.dark,
                                 letterSpacing: -0.5,
                                 height: 1.1,
                               ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 2),
                             Text(
                               '${songs.length} Tracks',
                               style: TextStyle(
                                 fontWeight: FontWeight.w800,
+                                fontSize: 12,
                                 color: title == 'FAVORITE TRACKS' ? Colors.white : pal.dark,
                               ),
                             ),
@@ -359,7 +355,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                             widget.onOpenNowPlaying();
                           },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
                               color: pal.cardBg,
                               borderRadius: BorderRadius.circular(12),
@@ -368,13 +364,13 @@ class LibraryScreenState extends State<LibraryScreen> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.play_arrow, color: pal.text, size: 20),
+                                Icon(Icons.play_arrow, color: pal.text, size: 18),
                                 const SizedBox(width: 4),
                                 Text(
                                   'PLAY ALL',
-                                  style: GoogleFonts.epilogue(
+                                  style: TextStyle(
                                     fontWeight: FontWeight.w900,
-                                    fontSize: 13,
+                                    fontSize: 12,
                                     color: pal.text,
                                   ),
                                 ),
@@ -400,7 +396,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                 child: Center(
                   child: Text(
                     'No tracks available in $title yet!',
-                    style: GoogleFonts.epilogue(fontWeight: FontWeight.w900, color: pal.text),
+                    style: TextStyle(fontWeight: FontWeight.w900, color: pal.text),
                   ),
                 ),
               ),
@@ -413,7 +409,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               itemCount: songs.length,
               itemBuilder: (context, idx) {
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: _buildSongRow(
                     songs[idx],
                     pal,
@@ -440,12 +436,12 @@ class LibraryScreenState extends State<LibraryScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: pal.dark.withOpacity(0.1),
+            color: pal.dark.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             '${song.playCount}',
-            style: GoogleFonts.epilogue(
+            style: TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 12,
               color: pal.text,
@@ -514,7 +510,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                           children: [
                             Text(
                               playlist.name,
-                              style: GoogleFonts.epilogue(
+                              style: TextStyle(
                                 fontWeight: FontWeight.w900,
                                 fontSize: 26,
                                 color: pal.dark,
@@ -548,7 +544,7 @@ class LibraryScreenState extends State<LibraryScreen> {
                     padding: const EdgeInsets.all(24.0),
                     child: Text(
                       'No songs in this playlist yet! Tap + on any song to add it.',
-                      style: GoogleFonts.epilogue(fontWeight: FontWeight.w900, color: pal.dark),
+                      style: TextStyle(fontWeight: FontWeight.w900, color: pal.dark),
                     ),
                   ),
                 ),
@@ -562,7 +558,7 @@ class LibraryScreenState extends State<LibraryScreen> {
               itemCount: playlistSongs.length,
               itemBuilder: (context, idx) {
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: _buildSongRow(
                     playlistSongs[idx],
                     pal,
@@ -592,7 +588,7 @@ class LibraryScreenState extends State<LibraryScreen> {
           ),
           title: Text(
             'NEW Vox PLAYLIST',
-            style: GoogleFonts.epilogue(fontWeight: FontWeight.w900, color: pal.text),
+            style: TextStyle(fontWeight: FontWeight.w900, color: pal.text),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -644,3 +640,6 @@ class LibraryScreenState extends State<LibraryScreen> {
   }
 
 }
+
+
+

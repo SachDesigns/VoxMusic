@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/song_model.dart';
 import '../services/music_controller.dart';
 import 'Vox_widgets.dart';
+import 'track_info_sheet.dart';
 
 void showSongOptionsSheet(BuildContext context, {required Song song, required MusicController controller, required dynamic pal}) {
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
+    isScrollControlled: true,
     builder: (ctx) {
       return StatefulBuilder(
         builder: (context, setState) {
@@ -20,19 +21,26 @@ void showSongOptionsSheet(BuildContext context, {required Song song, required Mu
             decoration: BoxDecoration(
               color: pal.bg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border.all(color: pal.text, width: 4),
+              border: Border(
+                top: BorderSide(color: pal.text, width: 4),
+                left: BorderSide(color: pal.text, width: 4),
+                right: BorderSide(color: pal.text, width: 4),
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
                       child: Text(
                         song.title,
-                        style: GoogleFonts.epilogue(fontWeight: FontWeight.w900, fontSize: 18, color: pal.text),
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: pal.text),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -66,7 +74,12 @@ void showSongOptionsSheet(BuildContext context, {required Song song, required Mu
               onTap: () {
                 Navigator.pop(ctx);
                 if (song.localFilePath != null && song.localFilePath!.isNotEmpty) {
-                  Share.shareXFiles([XFile(song.localFilePath!)], text: 'Check out this song: ${song.title}');
+                  SharePlus.instance.share(
+                    ShareParams(
+                      files: [XFile(song.localFilePath!)],
+                      text: 'Check out this song: ${song.title}',
+                    ),
+                  );
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cannot share this file')));
                 }
@@ -79,6 +92,15 @@ void showSongOptionsSheet(BuildContext context, {required Song song, required Mu
               onTap: () {
                 Navigator.pop(ctx);
                 _showEditTagsDialog(context, song: song, controller: controller, pal: pal);
+              },
+            ),
+            _buildOptionItem(
+              pal: pal,
+              icon: Icons.info_outline,
+              label: 'Information',
+              onTap: () {
+                Navigator.pop(ctx);
+                showTrackInfoSheet(context, song, pal);
               },
             ),
             _buildOptionItem(
@@ -115,6 +137,8 @@ void showSongOptionsSheet(BuildContext context, {required Song song, required Mu
             ),
           ],
         ),
+        ),
+      ),
       );
     },
   );
@@ -143,7 +167,7 @@ Widget _buildOptionItem({
           const SizedBox(width: 16),
           Text(
             label,
-            style: GoogleFonts.epilogue(
+            style: TextStyle(
               fontWeight: FontWeight.w900,
               color: textColor ?? pal.text,
             ),
@@ -158,6 +182,7 @@ void showBulkAddToPlaylistSheet(BuildContext context, {required List<Song> songs
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
+    isScrollControlled: true,
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setState) {
@@ -166,15 +191,22 @@ void showBulkAddToPlaylistSheet(BuildContext context, {required List<Song> songs
             decoration: BoxDecoration(
               color: pal.bg,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border.all(color: pal.text, width: 4),
+              border: Border(
+                top: BorderSide(color: pal.text, width: 4),
+                left: BorderSide(color: pal.text, width: 4),
+                right: BorderSide(color: pal.text, width: 4),
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Text(
                   'ADD TO PLAYLIST',
-                  style: GoogleFonts.epilogue(fontWeight: FontWeight.w900, fontSize: 18, color: pal.text),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: pal.text),
                 ),
                 const SizedBox(height: 16),
                 if (controller.playlists.isEmpty)
@@ -199,7 +231,7 @@ void showBulkAddToPlaylistSheet(BuildContext context, {required List<Song> songs
                             setState(() {}); // Update the bottom sheet state to show the check mark
                             ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Added ${songs.length} song(s) to ${pl.name}')));
                             
-                            // Close the bottom sheet after a short delay so user sees the checkmark
+
                             Future.delayed(const Duration(milliseconds: 600), () {
                               if (context.mounted && Navigator.canPop(ctx)) {
                                 Navigator.pop(ctx);
@@ -210,7 +242,7 @@ void showBulkAddToPlaylistSheet(BuildContext context, {required List<Song> songs
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(pl.name, style: GoogleFonts.epilogue(fontWeight: FontWeight.w900, color: pal.text)),
+                            Text(pl.name, style: TextStyle(fontWeight: FontWeight.w900, color: pal.text)),
                             Icon(
                               allAdded ? Icons.check_circle : Icons.add_circle,
                               color: allAdded ? pal.cyan : pal.pink,
@@ -220,7 +252,9 @@ void showBulkAddToPlaylistSheet(BuildContext context, {required List<Song> songs
                       ),
                     );
                   }),
-              ],
+                ],
+              ),
+              ),
             ),
           );
         },
@@ -252,7 +286,7 @@ void _showEditTagsDialog(BuildContext context, {required Song song, required Mus
               borderRadius: BorderRadius.circular(24),
               side: BorderSide(color: pal.text, width: 4),
             ),
-            title: Text('EDIT TAGS', style: GoogleFonts.epilogue(fontWeight: FontWeight.w900, color: pal.text)),
+            title: Text('EDIT TAGS', style: TextStyle(fontWeight: FontWeight.w900, color: pal.text)),
             content: SizedBox(
               width: double.maxFinite,
               child: SingleChildScrollView(
@@ -370,3 +404,5 @@ Widget _buildTagTextField(TextEditingController controller, String label, dynami
     ),
   );
 }
+
+

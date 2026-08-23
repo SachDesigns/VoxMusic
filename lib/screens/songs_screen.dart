@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
 import '../widgets/song_options_menu.dart';
@@ -66,7 +65,7 @@ class _SongsScreenState extends State<SongsScreen> {
           physics: const BouncingScrollPhysics(),
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,18 +75,76 @@ class _SongsScreenState extends State<SongsScreen> {
                   color: pal.yellow,
                   borderColor: pal.dark,
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  'ALL TRACKS',
-                  style: GoogleFonts.epilogue(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    color: pal.text,
-                    letterSpacing: -0.5,
-                    height: 1.1,
-                  ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'ALL TRACKS',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        color: pal.text,
+                        letterSpacing: -0.5,
+                        height: 1.1,
+                      ),
+                    ),
+                    PopupMenuButton<SongSortType>(
+                      color: pal.cardBg,
+                      icon: Icon(Icons.sort, color: pal.text, size: 28),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: pal.dark, width: 2),
+                      ),
+                      onSelected: (SongSortType type) {
+                        widget.controller.setSortType(type);
+                      },
+                      itemBuilder: (BuildContext context) => <PopupMenuEntry<SongSortType>>[
+                        PopupMenuItem<SongSortType>(
+                          value: SongSortType.titleAZ,
+                          height: 36,
+                          child: Text('Title (A-Z)', style: TextStyle(fontWeight: widget.controller.sortType == SongSortType.titleAZ ? FontWeight.w900 : FontWeight.w600, color: pal.text)),
+                        ),
+                        PopupMenuItem<SongSortType>(
+                          value: SongSortType.titleZA,
+                          height: 36,
+                          child: Text('Title (Z-A)', style: TextStyle(fontWeight: widget.controller.sortType == SongSortType.titleZA ? FontWeight.w900 : FontWeight.w600, color: pal.text)),
+                        ),
+                        PopupMenuItem<SongSortType>(
+                          value: SongSortType.dateAddedNewest,
+                          height: 36,
+                          child: Text('Newest First', style: TextStyle(fontWeight: widget.controller.sortType == SongSortType.dateAddedNewest ? FontWeight.w900 : FontWeight.w600, color: pal.text)),
+                        ),
+                        PopupMenuItem<SongSortType>(
+                          value: SongSortType.dateAddedOldest,
+                          height: 36,
+                          child: Text('Oldest First', style: TextStyle(fontWeight: widget.controller.sortType == SongSortType.dateAddedOldest ? FontWeight.w900 : FontWeight.w600, color: pal.text)),
+                        ),
+                        PopupMenuItem<SongSortType>(
+                          value: SongSortType.durationLongest,
+                          height: 36,
+                          child: Text('Duration (Longest)', style: TextStyle(fontWeight: widget.controller.sortType == SongSortType.durationLongest ? FontWeight.w900 : FontWeight.w600, color: pal.text)),
+                        ),
+                        PopupMenuItem<SongSortType>(
+                          value: SongSortType.durationShortest,
+                          height: 36,
+                          child: Text('Duration (Shortest)', style: TextStyle(fontWeight: widget.controller.sortType == SongSortType.durationShortest ? FontWeight.w900 : FontWeight.w600, color: pal.text)),
+                        ),
+                        PopupMenuItem<SongSortType>(
+                          value: SongSortType.artistAZ,
+                          height: 36,
+                          child: Text('Artist (A-Z)', style: TextStyle(fontWeight: widget.controller.sortType == SongSortType.artistAZ ? FontWeight.w900 : FontWeight.w600, color: pal.text)),
+                        ),
+                        PopupMenuItem<SongSortType>(
+                          value: SongSortType.artistZA,
+                          height: 36,
+                          child: Text('Artist (Z-A)', style: TextStyle(fontWeight: widget.controller.sortType == SongSortType.artistZA ? FontWeight.w900 : FontWeight.w600, color: pal.text)),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 11),
               ],
             ),
           ),
@@ -105,7 +162,7 @@ class _SongsScreenState extends State<SongsScreen> {
                     padding: const EdgeInsets.all(24.0),
                     child: Text(
                       'No tracks available!',
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontWeight: FontWeight.w900,
                         fontSize: 16,
                         color: pal.dark,
@@ -119,16 +176,16 @@ class _SongsScreenState extends State<SongsScreen> {
         else
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 180),
-            sliver: SliverList.builder(
-              itemCount: collectionSongs.length,
-              itemBuilder: (context, index) {
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
                 final song = collectionSongs[index];
                 final isCurrent = isPlayingFromThisList && widget.controller.currentSong.id == song.id;
 
                 final isSelected = widget.controller.selectedSongIds.contains(song.id);
 
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: VoxSongRow(
                     song: song,
                     pal: pal,
@@ -155,8 +212,10 @@ class _SongsScreenState extends State<SongsScreen> {
                   ),
                 );
               },
+              childCount: collectionSongs.length,
             ),
           ),
+        )
       ],
         ),
 
@@ -280,7 +339,7 @@ class _SongsScreenState extends State<SongsScreen> {
       child: Center(
         child: Text(
           _currentDragLetter,
-          style: GoogleFonts.epilogue(
+          style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w900,
             color: pal.dark,
@@ -290,3 +349,6 @@ class _SongsScreenState extends State<SongsScreen> {
     );
   }
 }
+
+
+

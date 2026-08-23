@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/song_model.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
@@ -54,11 +53,7 @@ class FoldersScreenState extends State<FoldersScreen> {
     }
     final sortedFolders = folderMap.keys.toList()..sort();
 
-    if (_selectedFolder != null && folderMap.containsKey(_selectedFolder)) {
-      return _buildFolderDetail(context, _selectedFolder!, folderMap[_selectedFolder!]!, pal);
-    }
-
-    return SingleChildScrollView(
+    Widget listWidget = SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 180),
       child: Column(
@@ -78,7 +73,7 @@ class FoldersScreenState extends State<FoldersScreen> {
                   const SizedBox(height: 14),
                   Text(
                     'FOLDERS',
-                    style: GoogleFonts.epilogue(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                       color: pal.text,
@@ -95,7 +90,7 @@ class FoldersScreenState extends State<FoldersScreen> {
                 borderRadius: 12,
                 child: Text(
                   '${sortedFolders.length} FOLDERS',
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 12,
                     color: Colors.white,
@@ -112,7 +107,7 @@ class FoldersScreenState extends State<FoldersScreen> {
                 padding: const EdgeInsets.only(top: 60),
                 child: Text(
                   'NO AUDIO FOLDERS FOUND',
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
                     color: pal.text,
@@ -125,7 +120,7 @@ class FoldersScreenState extends State<FoldersScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: sortedFolders.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final folderName = sortedFolders[index];
                 final songs = folderMap[folderName]!;
@@ -137,27 +132,28 @@ class FoldersScreenState extends State<FoldersScreen> {
                   child: VoxCard(
                     color: pal.cardBg,
                     borderColor: pal.dark,
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     borderRadius: 14,
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Container(
-                          width: 54,
-                          height: 54,
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
                             color: color,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: pal.text, width: 2.5),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: pal.text, width: 2.0),
                           ),
                           child: Center(
                             child: Icon(
                               Icons.folder_copy,
                               color: pal.text,
-                              size: 28,
+                              size: 24,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,19 +162,17 @@ class FoldersScreenState extends State<FoldersScreen> {
                                 folderName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.epilogue(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w900,
-                                  fontSize: 16,
                                   color: pal.text,
                                 ),
                               ),
-                              const SizedBox(height: 4),
                               Text(
                                 '${songs.length} ${songs.length == 1 ? 'Audio File' : 'Audio Files'}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                   color: pal.text.withValues(alpha: 0.7),
                                 ),
@@ -195,6 +189,17 @@ class FoldersScreenState extends State<FoldersScreen> {
             ),
         ],
       ),
+    );
+
+    return IndexedStack(
+      index: _selectedFolder != null && folderMap.containsKey(_selectedFolder) ? 1 : 0,
+      children: [
+        listWidget,
+        if (_selectedFolder != null && folderMap.containsKey(_selectedFolder))
+          _buildFolderDetail(context, _selectedFolder!, folderMap[_selectedFolder!]!, pal)
+        else
+          const SizedBox.shrink(),
+      ],
     );
   }
 
@@ -229,7 +234,7 @@ class FoldersScreenState extends State<FoldersScreen> {
                       folderName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w900,
                         color: pal.text,
@@ -267,7 +272,7 @@ class FoldersScreenState extends State<FoldersScreen> {
                   const SizedBox(width: 8),
                   Text(
                     'PLAY ALL FOLDER (${songs.length})',
-                    style: GoogleFonts.epilogue(
+                    style: TextStyle(
                       fontWeight: FontWeight.w900,
                       fontSize: 15,
                       color: pal.dark,
@@ -290,7 +295,7 @@ class FoldersScreenState extends State<FoldersScreen> {
               final isSelected = widget.controller.selectedSongIds.contains(song.id);
 
               return Padding(
-                padding: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: VoxSongRow(
                   song: song,
                   pal: pal,
@@ -324,3 +329,6 @@ class FoldersScreenState extends State<FoldersScreen> {
     );
   }
 }
+
+
+

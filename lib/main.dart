@@ -1,14 +1,19 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb, PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'models/song_model.dart';
 import 'services/music_controller.dart';
 import 'services/audio_handler.dart';
+import 'services/update_service.dart';
 import 'theme/Vox_theme.dart';
 import 'widgets/Vox_widgets.dart';
 import 'widgets/song_options_menu.dart';
@@ -19,12 +24,198 @@ import 'screens/artists_screen.dart';
 import 'screens/albums_screen.dart';
 import 'screens/genres_screen.dart';
 import 'screens/folders_screen.dart';
-
 import 'screens/settings_screen.dart';
+
+final GlobalKey<NavigatorState> globalNavigatorKey = GlobalKey<NavigatorState>();
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  GoogleFonts.config.allowRuntimeFetching = false;
+
+
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    if (details.silent) return;
+
+    final errorStr = details.exceptionAsString();
+
+    if (errorStr.contains('overflow') || errorStr.contains('RenderFlex')) return;
+
+    _showCrashDialog(errorStr, details.stack?.toString() ?? 'No stack trace');
+  };
+
+
+  PlatformDispatcher.instance.onError = (error, stack) {
+    _showCrashDialog(error.toString(), stack.toString());
+    return true;
+  };
+
+
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Material(
+      color: const Color(0xFF1E1E2C), // Dark premium color
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.warning_rounded, color: Color(0xFFFF3333), size: 70),
+              const SizedBox(height: 20),
+              Text(
+                'Oops! UI Crashed',
+                style: GoogleFonts.outfit(
+                  color: Colors.white,
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.black26,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      '${details.exceptionAsString()}\n\n${details.stack}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 12, fontFamily: 'monospace'),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF3333),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () {
+                  _sendEmailReport(details.exceptionAsString(), details.stack?.toString() ?? '');
+                },
+                icon: const Icon(Icons.send_rounded),
+                label: Text('REPORT ISSUE', style: GoogleFonts.outfit(fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  };
+
   runApp(const VoxMusicApp());
+}
+
+bool _isDialogShowing = false;
+String? _lastCrashError;
+DateTime? _lastCrashTime;
+
+void _showCrashDialog(String error, String stackTrace) {
+  if (_isDialogShowing) return;
+  
+
+  final now = DateTime.now();
+  if (_lastCrashTime != null && now.difference(_lastCrashTime!).inSeconds < 5) return;
+  if (_lastCrashError == error) return;
+  
+  _lastCrashError = error;
+  _lastCrashTime = now;
+  
+  final context = globalNavigatorKey.currentContext;
+  if (context != null) {
+    _isDialogShowing = true;
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: const Color(0xFF1E1E2C),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFFFF3333), width: 2),
+          ),
+          title: Row(
+            children: [
+              const Icon(Icons.bug_report, color: Color(0xFFFF3333)),
+              const SizedBox(width: 10),
+              Text('App Crashed!', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Text(
+              'An unexpected error occurred.\n\nError: $error',
+              style: const TextStyle(color: Colors.white70, fontSize: 14),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                _isDialogShowing = false;
+                Navigator.of(context).pop();
+              },
+              child: const Text('DISMISS', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF3333),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                _sendEmailReport(error, stackTrace);
+              },
+              icon: const Icon(Icons.share, size: 18),
+              label: Text('REPORT ISSUE', style: GoogleFonts.outfit(fontWeight: FontWeight.w800)),
+            ),
+          ],
+        );
+      },
+    ).then((_) => _isDialogShowing = false);
+  }
+}
+
+Future<void> _sendEmailReport(String error, String stackTrace) async {
+  final body = 'Vox Music Crash Report:\n\nError: $error\n\nStack Trace:\n$stackTrace';
+  
+  String? encodeQueryParameters(Map<String, String> params) {
+    return params.entries
+        .map((MapEntry<String, String> e) =>
+            '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value)}')
+        .join('&');
+  }
+
+  final Uri emailLaunchUri = Uri(
+    scheme: 'mailto',
+    path: 'leafdesignsqueries@gmail.com',
+    query: encodeQueryParameters(<String, String>{
+      'subject': 'Vox Music Crash Report',
+      'body': body,
+    }),
+  );
+
+  try {
+    if (await canLaunchUrl(emailLaunchUri)) {
+      await launchUrl(emailLaunchUri);
+    } else {
+      SharePlus.instance.share(
+        ShareParams(
+          text: 'Please send to leafdesignsqueries@gmail.com\n\n$body',
+          subject: 'Vox Music Crash Report',
+        ),
+      );
+    }
+  } catch (_) {
+    SharePlus.instance.share(
+      ShareParams(
+        text: 'Please send to leafdesignsqueries@gmail.com\n\n$body',
+        subject: 'Vox Music Crash Report',
+      ),
+    );
+  }
 }
 
 class VoxMusicApp extends StatefulWidget {
@@ -59,12 +250,12 @@ class _VoxMusicAppState extends State<VoxMusicApp> {
       debugPrint('AudioService: starting init...');
       final handler = await AudioService.init(
         builder: () => MyAudioHandler(),
-        config: AudioServiceConfig(
-          androidNotificationChannelId: 'com.Vox.player.channel.audio',
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'com.vox.player.channel.audio',
           androidNotificationChannelName: 'Music Playback',
           androidStopForegroundOnPause: false,
-          androidNotificationOngoing: true,
-          androidNotificationIcon: 'mipmap/ic_launcher',
+          androidNotificationOngoing: false,
+          androidNotificationIcon: 'drawable/music_icon',
         ),
       );
       _controller.setAudioHandler(handler);
@@ -74,8 +265,24 @@ class _VoxMusicAppState extends State<VoxMusicApp> {
     }
 
     await _controller.initPrefs();
-    await _controller.scanPhoneMusic();
     _controller.loadSystemVolume();
+    await _controller.scanPhoneMusic();
+    
+    void handleWidgetUri(Uri? uri) {
+      if (uri != null && uri.scheme == 'vox' && uri.host == 'play') {
+        final id = uri.queryParameters['id'];
+        if (id != null) {
+          try {
+            final songToPlay = _controller.allSongs.firstWhere((s) => s.id == id);
+            _controller.playSong(songToPlay);
+          } catch (_) {}
+        }
+      }
+    }
+
+    HomeWidget.setAppGroupId('VoxWidgets');
+    HomeWidget.widgetClicked.listen(handleWidgetUri);
+    HomeWidget.initiallyLaunchedFromHomeWidget().then(handleWidgetUri);
   }
 
   @override
@@ -92,11 +299,20 @@ class _VoxMusicAppState extends State<VoxMusicApp> {
         final pal = _controller.currentPalette;
 
         return MaterialApp(
+          navigatorKey: globalNavigatorKey,
           debugShowCheckedModeBanner: false,
           title: 'Vox Music',
           theme: ThemeData(
             scaffoldBackgroundColor: pal.bg,
-            textTheme: GoogleFonts.spaceGroteskTextTheme(),
+            textTheme: GoogleFonts.outfitTextTheme().copyWith(
+              bodyLarge: GoogleFonts.outfit(fontWeight: FontWeight.w600),
+              bodyMedium: GoogleFonts.outfit(fontWeight: FontWeight.w600),
+              bodySmall: GoogleFonts.outfit(fontWeight: FontWeight.w500),
+              titleLarge: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+              titleMedium: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+              titleSmall: GoogleFonts.outfit(fontWeight: FontWeight.w600),
+              labelLarge: GoogleFonts.outfit(fontWeight: FontWeight.w700),
+            ),
           ),
           home: VoxMainShell(controller: _controller),
         );
@@ -162,7 +378,7 @@ class _VoxMainShellState extends State<VoxMainShell>
               const SizedBox(width: 12),
               Text(
                 '$count SELECTED',
-                style: GoogleFonts.epilogue(
+                style: GoogleFonts.outfit(
                   fontWeight: FontWeight.w900,
                   fontSize: 16,
                   color: pal.cardBg,
@@ -203,11 +419,8 @@ class _VoxMainShellState extends State<VoxMainShell>
                   final ids = widget.controller.selectedSongIds.toList();
                   final songs = widget.controller.allSongs.where((s) => ids.contains(s.id)).toList();
                   if (songs.isNotEmpty) {
-                    bool allSuccess = true;
-                    for (final s in songs) {
-                      final success = await widget.controller.deleteSong(s);
-                      if (!success) allSuccess = false;
-                    }
+                    final allSuccess = await widget.controller.deleteSongs(songs);
+                    if (!mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(allSuccess ? 'Deleted selected songs' : 'Failed to delete some songs')));
                   }
                   widget.controller.clearSelection();
@@ -223,6 +436,10 @@ class _VoxMainShellState extends State<VoxMainShell>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      UpdateService.checkForUpdates(context);
+    });
+    
     _floatController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 7),
@@ -243,6 +460,60 @@ class _VoxMainShellState extends State<VoxMainShell>
     setState(() => _isNowPlayingExpanded = false);
   }
 
+  void _openArtistFromNowPlaying(String artistName) {
+    _closeNowPlaying();
+    final artistTabIdx = widget.controller.activeTabs.indexOf('artists');
+    if (artistTabIdx != -1) {
+      setState(() {
+        _currentTab = artistTabIdx;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _artistsKey.currentState?.selectArtist(artistName);
+      });
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => Scaffold(
+            body: SafeArea(
+              child: ArtistsScreen(
+                controller: widget.controller,
+                onOpenNowPlaying: _openNowPlaying,
+                initialArtist: artistName,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _openAlbumFromNowPlaying(String albumName) {
+    _closeNowPlaying();
+    final albumTabIdx = widget.controller.activeTabs.indexOf('albums');
+    if (albumTabIdx != -1) {
+      setState(() {
+        _currentTab = albumTabIdx;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _albumsKey.currentState?.selectAlbum(albumName);
+      });
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => Scaffold(
+            body: SafeArea(
+              child: AlbumsScreen(
+                controller: widget.controller,
+                onOpenNowPlaying: _openNowPlaying,
+                initialAlbum: albumName,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -250,8 +521,20 @@ class _VoxMainShellState extends State<VoxMainShell>
       builder: (context, child) {
         final pal = widget.controller.currentPalette;
         final song = widget.controller.currentSong;
+        final bottomInset = MediaQuery.of(context).padding.bottom;
+        final Brightness iconBrightness = Theme.of(context).brightness == Brightness.light ? Brightness.dark : Brightness.light;
 
-        return PopScope(
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarDividerColor: Colors.transparent,
+            systemNavigationBarIconBrightness: iconBrightness,
+            systemNavigationBarContrastEnforced: false,
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: iconBrightness,
+            systemStatusBarContrastEnforced: false,
+          ),
+          child: PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, result) async {
             if (didPop) return;
@@ -271,6 +554,7 @@ class _VoxMainShellState extends State<VoxMainShell>
             await SystemNavigator.pop();
           },
           child: Scaffold(
+            extendBody: true,
             body: Stack(
               children: [
                 Positioned.fill(
@@ -326,7 +610,7 @@ class _VoxMainShellState extends State<VoxMainShell>
                 curve: Curves.easeInOutCubic,
                 left: 16,
                 right: 16,
-                bottom: _isNowPlayingExpanded ? -100 : 14,
+                bottom: _isNowPlayingExpanded ? -100 : (14 + bottomInset),
                 child: _buildVoxBottomNav(pal),
               ),
 
@@ -338,11 +622,11 @@ class _VoxMainShellState extends State<VoxMainShell>
                 top: _isNowPlayingExpanded
                     ? 0
                     : (widget.controller.hasActivePlayback
-                        ? MediaQuery.of(context).size.height - 168
+                        ? MediaQuery.of(context).size.height - 168 - bottomInset
                         : MediaQuery.of(context).size.height + 150),
                 bottom: _isNowPlayingExpanded
                     ? 0
-                    : (widget.controller.hasActivePlayback ? 84 : -250),
+                    : (widget.controller.hasActivePlayback ? (84 + bottomInset) : -250),
                 child: IgnorePointer(
                   ignoring: !_isNowPlayingExpanded && !widget.controller.hasActivePlayback,
                   child: AnimatedContainer(
@@ -374,7 +658,7 @@ class _VoxMainShellState extends State<VoxMainShell>
                           fit: StackFit.expand,
                           children: [
                             ...previousChildren,
-                            if (currentChild != null) currentChild,
+                            ?currentChild,
                           ],
                         ),
                         child: _isNowPlayingExpanded
@@ -383,6 +667,8 @@ class _VoxMainShellState extends State<VoxMainShell>
                                 child: NowPlayingScreen(
                                   controller: widget.controller,
                                   onBack: _closeNowPlaying,
+                                  onSelectArtist: _openArtistFromNowPlaying,
+                                  onSelectAlbum: _openAlbumFromNowPlaying,
                                 ),
                               )
                             : KeyedSubtree(
@@ -400,13 +686,14 @@ class _VoxMainShellState extends State<VoxMainShell>
                 curve: Curves.easeInOutCubic,
                 left: 16,
                 right: 16,
-                bottom: widget.controller.isSelectionMode ? 14 : -100,
+                bottom: widget.controller.isSelectionMode ? (14 + bottomInset) : -100,
                 child: _buildMultiSelectBar(pal),
               ),
             ],
           ),
         ),
-      );
+      ),
+    );
       },
     );
   }
@@ -416,7 +703,7 @@ class _VoxMainShellState extends State<VoxMainShell>
       onTap: _openNowPlaying,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -438,7 +725,7 @@ class _VoxMainShellState extends State<VoxMainShell>
                         song.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.epilogue(
+                        style: GoogleFonts.outfit(
                           fontWeight: FontWeight.w900,
                           fontSize: 14,
                           color: pal.dark,
@@ -479,14 +766,19 @@ class _VoxMainShellState extends State<VoxMainShell>
               ],
             ),
             const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: widget.controller.progress,
-                backgroundColor: pal.dark.withOpacity(0.15),
-                valueColor: AlwaysStoppedAnimation<Color>(pal.pink),
-                minHeight: 4,
-              ),
+            ValueListenableBuilder<PositionData>(
+              valueListenable: widget.controller.positionNotifier,
+              builder: (context, positionData, child) {
+                return ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: positionData.progress,
+                    backgroundColor: pal.dark.withOpacity(0.15),
+                    valueColor: AlwaysStoppedAnimation<Color>(pal.pink),
+                    minHeight: 4,
+                  ),
+                );
+              },
             ),
           ],
         ),
@@ -584,7 +876,12 @@ class _VoxMainShellState extends State<VoxMainShell>
           final item = navItems[idx];
 
           return GestureDetector(
-            onTap: () => setState(() => _currentTab = idx),
+            onTap: () {
+              if (widget.controller.hapticsEnabled) {
+                widget.controller.triggerHaptic();
+              }
+              setState(() => _currentTab = idx);
+            },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 140),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -606,7 +903,7 @@ class _VoxMainShellState extends State<VoxMainShell>
                     const SizedBox(width: 6),
                     Text(
                       (item['label'] as String).toUpperCase(),
-                      style: GoogleFonts.epilogue(
+                      style: GoogleFonts.outfit(
                         fontWeight: FontWeight.w900,
                         fontSize: 11,
                         color: Colors.white,

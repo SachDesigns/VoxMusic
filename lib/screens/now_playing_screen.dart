@@ -1,20 +1,25 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/song_model.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
+import '../widgets/track_info_sheet.dart';
 import '../widgets/song_options_menu.dart';
 import 'equalizer_screen.dart';
 
 class NowPlayingScreen extends StatefulWidget {
   final MusicController controller;
   final VoidCallback onBack;
+  final void Function(String artistName)? onSelectArtist;
+  final void Function(String albumName)? onSelectAlbum;
 
   const NowPlayingScreen({
     super.key,
     required this.controller,
     required this.onBack,
+    this.onSelectArtist,
+    this.onSelectAlbum,
   });
 
   @override
@@ -24,8 +29,9 @@ class NowPlayingScreen extends StatefulWidget {
 class _NowPlayingScreenState extends State<NowPlayingScreen>
     with SingleTickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
+  PageController? _pageController;
+  int _lastIndex = -1;
   double _initialY = 0.0;
-  late AnimationController _spinController;
   bool showLyrics = false;
   String _selectedAudioOutput = 'SPEAKER';
   IconData _selectedAudioIcon = Icons.speaker;
@@ -34,13 +40,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
   @override
   void initState() {
     super.initState();
-    _spinController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    );
-    if (widget.controller.isPlaying) {
-      _spinController.repeat();
-    }
+    _lastIndex = widget.controller.currentIndex;
+    _pageController = PageController(initialPage: _lastIndex, viewportFraction: 0.8);
     _loadActiveAudioDevice();
   }
 
@@ -76,11 +77,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
   @override
   void didUpdateWidget(covariant NowPlayingScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.controller.isPlaying && !_spinController.isAnimating) {
-      _spinController.repeat();
-    } else if (!widget.controller.isPlaying && _spinController.isAnimating) {
-      _spinController.stop();
-    }
   }
 
   int _lastActiveLyricIndex = -1;
@@ -89,8 +85,8 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
   @override
   void dispose() {
     _scrollController.dispose();
+    _pageController?.dispose();
     _lyricsScrollController.dispose();
-    _spinController.dispose();
     super.dispose();
   }
 
@@ -108,15 +104,37 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
       builder: (context, child) {
         final pal = widget.controller.currentPalette;
         final song = widget.controller.currentSong;
+        final queue = widget.controller.queue;
+        final currentIndex = widget.controller.currentIndex;
 
-        if (widget.controller.isPlaying && !_spinController.isAnimating) {
-          _spinController.repeat();
-        } else if (!widget.controller.isPlaying &&
-            _spinController.isAnimating) {
-          _spinController.stop();
+        if (_pageController != null && _pageController!.hasClients && _lastIndex != currentIndex) {
+          _lastIndex = currentIndex;
+          WidgetsBinding.instance.addPostFrameCallback((_) async {
+            if (_pageController!.hasClients && _pageController!.page?.round() != currentIndex) {
+              await _pageController!.animateToPage(
+                currentIndex,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeInOut,
+              );
+            }
+          });
+        }
+        
+        if (showLyrics && song.lyrics.isEmpty && song.deviceId != null && !widget.controller.isFetchingLyrics) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              widget.controller.fetchLyricsFromInternet(song);
+            }
+          });
         }
 
-        return Scaffold(
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            widget.onBack();
+          },
+          child: Scaffold(
           backgroundColor: pal.bg,
           body: SafeArea(
             child: Listener(
@@ -149,63 +167,20 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                       ),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
                           vertical: 8.0,
                         ),
                         child: Column(
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 VoxIconButton(
                                   icon: Icons.keyboard_arrow_down,
                                   color: Colors.white,
                                   borderColor: pal.dark,
                                   onTap: widget.onBack,
-                                ),
-                                GestureDetector(
-                                  onTap: () =>
-                                      _showQueueBottomSheet(context, pal),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 18,
-                                      vertical: 8,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: pal.yellow,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: pal.dark,
-                                        width: 3,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: pal.dark,
-                                          offset: const Offset(3, 3),
-                                        ),
-                                      ],
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.queue_music,
-                                          color: pal.dark,
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'QUEUE',
-                                          style: GoogleFonts.epilogue(
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: 2.0,
-                                            fontSize: 13,
-                                            color: pal.dark,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                 ),
                                 VoxIconButton(
                                   icon: Icons.equalizer,
@@ -216,21 +191,63 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
-
-                            Expanded(
-                              child: GestureDetector(
-                                onTap: () =>
-                                    setState(() => showLyrics = !showLyrics),
-                                child: showLyrics
-                                    ? _buildLyricsContainer(song, pal)
-                                    : _buildVinylTurntable(song, pal),
-                              ),
                             ),
                             const SizedBox(height: 6),
 
-                            Center(
-                              child: Transform(
+                            Expanded(
+                              child: NotificationListener<ScrollEndNotification>(
+                                onNotification: (notification) {
+                                  if (notification.depth == 0) {
+                                    int newIndex = _pageController!.page?.round() ?? _lastIndex;
+                                    if (newIndex != widget.controller.currentIndex) {
+                                      widget.controller.playSong(queue[newIndex]);
+                                    }
+                                  }
+                                  return false;
+                                },
+                                child: PageView.builder(
+                                  controller: _pageController,
+                                  physics: const BouncingScrollPhysics(),
+                                  itemCount: queue.length,
+                                  itemBuilder: (context, index) {
+                                  final pageSong = queue[index];
+                                  return AnimatedBuilder(
+                                    animation: _pageController!,
+                                    builder: (context, child) {
+                                      double scale = 1.0;
+                                      if (_pageController!.position.haveDimensions) {
+                                        double pageOffset = _pageController!.page! - index;
+                                        scale = 1.1 - (pageOffset.abs() * 0.3);
+                                        scale = scale.clamp(0.7, 1.1);
+                                      } else {
+                                        scale = index == _lastIndex ? 1.1 : 0.8;
+                                      }
+                                      return Center(
+                                        child: Transform.scale(
+                                          scale: scale,
+                                          child: child,
+                                        ),
+                                      );
+                                    },
+                                    child: GestureDetector(
+                                      onTap: () => setState(() => showLyrics = !showLyrics),
+                                      child: showLyrics
+                                          ? _buildLyricsContainer(pageSong, pal)
+                                          : _buildVinylTurntable(pageSong, pal),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ),
+                            const SizedBox(height: 6),
+
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                              child: Column(
+                                children: [
+                                  Center(
+                                    child: Transform(
                                 transform: Matrix4.skewX(-0.2),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(
@@ -243,7 +260,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                                     textAlign: TextAlign.center,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.epilogue(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w900,
                                       fontSize: 22,
                                       color: pal.dark,
@@ -254,63 +271,90 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                             ),
                             const SizedBox(height: 4),
                             Center(
-                              child: Text(
-                                song.artist,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.epilogue(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                  color: pal.text,
+                              child: GestureDetector(
+                                onTap: () {
+                                  widget.controller.triggerHapticSelection();
+                                  widget.onSelectArtist?.call(song.artist);
+                                },
+                                behavior: HitTestBehavior.opaque,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                                  child: Text(
+                                    song.artist,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                      color: pal.text,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Center(
-                              child: Text(
-                                song.album,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.epilogue(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13,
-                                  color: pal.text.withValues(alpha: 0.8),
+                              child: GestureDetector(
+                                onTap: () {
+                                  widget.controller.triggerHapticSelection();
+                                  widget.onSelectAlbum?.call(song.album);
+                                },
+                                behavior: HitTestBehavior.opaque,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                                  child: Text(
+                                    song.album,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                      color: pal.text.withValues(alpha: 0.8),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                             const SizedBox(height: 6),
 
-                            VoxSlider(
-                              value: widget.controller.progress,
-                              onChanged: (val) => widget.controller.seekTo(val),
-                              thumbColor: pal.pink,
-                              borderColor: pal.dark,
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  _formatDuration(
-                                    widget.controller.currentPosition,
-                                  ),
-                                  style: GoogleFonts.epilogue(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 12,
-                                    color: pal.text,
-                                  ),
-                                ),
-                                Text(
-                                  _formatDuration(song.duration),
-                                  style: GoogleFonts.epilogue(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 12,
-                                    color: pal.text,
-                                  ),
-                                ),
-                              ],
+                            ValueListenableBuilder<PositionData>(
+                              valueListenable: widget.controller.positionNotifier,
+                              builder: (context, positionData, child) {
+                                return Column(
+                                  children: [
+                                    VoxSlider(
+                                      value: positionData.progress,
+                                      onChanged: (val) => widget.controller.seekTo(val),
+                                      thumbColor: pal.pink,
+                                      borderColor: pal.dark,
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          _formatDuration(positionData.position),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 12,
+                                            color: pal.text,
+                                          ),
+                                        ),
+                                        Text(
+                                          _formatDuration(song.duration),
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 12,
+                                            color: pal.text,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                             const SizedBox(height: 8),
 
@@ -402,7 +446,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                                     _buildStandaloneIcon(
                                       icon: Icons.info_outline,
                                       color: pal.text,
-                                      onTap: () => _showSongInfoSheet(
+                                      onTap: () => showTrackInfoSheet(
                                         context,
                                         song,
                                         pal,
@@ -452,7 +496,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                                               _selectedAudioOutput,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: GoogleFonts.epilogue(
+                                              style: TextStyle(
                                                 fontWeight: FontWeight.w900,
                                                 fontSize: 11,
                                                 color: pal.dark,
@@ -467,6 +511,9 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                               ],
                             ),
                             const SizedBox(height: 10),
+                                ],
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -476,7 +523,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
               ),
             ),
           ),
-        );
+        ));
       },
     );
   }
@@ -485,27 +532,66 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
     return Center(
       child: AspectRatio(
         aspectRatio: 1,
-        child: VoxCard(
-          color: song.coverColor,
-          borderColor: pal.dark,
-          padding: EdgeInsets.zero,
-          borderRadius: 28,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (song.deviceId != null)
-                  CachedArtworkWidget(
-                    key: ValueKey('${song.deviceId}_${song.artVersion}'),
-                    id: song.deviceId!,
-                    width: 400,
-                    height: 400,
-                    nullArtworkWidget: _buildVoxBigCover(song, pal),
-                  )
-                else
-                  _buildVoxBigCover(song, pal),
-              ],
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(
+                color: song.coverColor.withValues(alpha: 0.6),
+                blurRadius: 30,
+                spreadRadius: -5,
+                offset: const Offset(0, 15),
+              ),
+              BoxShadow(
+                color: pal.dark.withValues(alpha: 0.3),
+                blurRadius: 10,
+                offset: const Offset(4, 4),
+              ),
+            ],
+          ),
+          child: VoxCard(
+            color: song.coverColor,
+            borderColor: pal.dark,
+            padding: EdgeInsets.zero,
+            borderRadius: 32,
+            shadowOffset: Offset.zero,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (song.deviceId != null)
+                    CachedArtworkWidget(
+                      key: ValueKey('${song.deviceId}_${song.artVersion}'),
+                      id: song.deviceId!,
+                      width: double.infinity,
+                      height: double.infinity,
+                      decodeSize: 1000,
+                      decodeQuality: 95,
+                      nullArtworkWidget: _buildVoxBigCover(song, pal),
+                    )
+                  else
+                    _buildVoxBigCover(song, pal),
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.35),
+                            Colors.white.withValues(alpha: 0.0),
+                            Colors.black.withValues(alpha: 0.0),
+                            Colors.black.withValues(alpha: 0.3),
+                          ],
+                          stops: const [0.0, 0.3, 0.7, 1.0],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -527,13 +613,17 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
   }
 
   Widget _buildLyricsContainer(Song song, dynamic pal) {
-    final currentPos = widget.controller.currentPosition;
-    final lyrics = song.lyrics;
+    return ValueListenableBuilder<PositionData>(
+      valueListenable: widget.controller.positionNotifier,
+      builder: (context, positionData, child) {
+        final currentPos = positionData.position;
+        final lyrics = song.lyrics;
+        final isCurrentSong = song.id == widget.controller.currentSong.id;
 
-    if (lyrics.isNotEmpty) {
-      int activeIndex = -1;
-      for (int i = 0; i < lyrics.length; i++) {
-        final isPassed = currentPos >= lyrics[i].time;
+        if (isCurrentSong && lyrics.isNotEmpty) {
+          int activeIndex = -1;
+          for (int i = 0; i < lyrics.length; i++) {
+            final isPassed = currentPos >= lyrics[i].time;
         final isNextPassed = i < lyrics.length - 1
             ? currentPos >= lyrics[i + 1].time
             : false;
@@ -547,7 +637,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
         _lastActiveLyricIndex = activeIndex;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_lyricsScrollController.hasClients) {
-            final targetOffset = activeIndex * 52.0;
+            final targetOffset = activeIndex * 38.5;
             _lyricsScrollController.animateTo(
               targetOffset.clamp(
                 0.0,
@@ -564,82 +654,115 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
     return Center(
       child: AspectRatio(
         aspectRatio: 1,
-        child: VoxCard(
-          color: pal.cardBg,
-          borderColor: pal.dark,
-          borderRadius: 28,
-          padding: const EdgeInsets.all(16),
-          child: Column(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(
+                color: song.coverColor.withValues(alpha: 0.6),
+                blurRadius: 30,
+                spreadRadius: -5,
+                offset: const Offset(0, 15),
+              ),
+              BoxShadow(
+                color: pal.dark.withValues(alpha: 0.3),
+                blurRadius: 10,
+                offset: const Offset(4, 4),
+              ),
+            ],
+          ),
+          child: VoxCard(
+            color: pal.cardBg,
+            borderColor: pal.dark,
+            borderRadius: 32,
+            shadowOffset: Offset.zero,
+            padding: const EdgeInsets.all(16),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  VoxBadge(
-                    text: 'KARAOKE SYNC MODE',
-                    color: pal.cyan,
-                    borderColor: pal.dark,
-                  ),
-                  const Spacer(),
-                  if (widget.controller.isFetchingLyrics)
-                    const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  else ...[
-                    GestureDetector(
-                      onTap: () => widget.controller.importLrcFile(song),
-                      child: Icon(Icons.folder_open, color: pal.text, size: 24),
+                  Flexible(
+                    child: VoxBadge(
+                      text: 'LYRICS',
+                      color: pal.cyan,
+                      borderColor: pal.dark,
                     ),
-                  ],
+                  ),
+                  GestureDetector(
+                    onTap: () => widget.controller.importLrcFile(song),
+                    child: Icon(Icons.folder_open, color: pal.text, size: 24),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
               Expanded(
                 child: lyrics.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.lyrics_outlined,
-                              size: 64,
-                              color: pal.dark.withOpacity(0.5),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'NO LYRICS FOUND',
-                              style: GoogleFonts.epilogue(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                color: pal.dark.withOpacity(0.5),
+                        child: widget.controller.isFetchingLyrics
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CircularProgressIndicator(
+                                    color: pal.cyan,
+                                    strokeWidth: 3,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'FETCHING LYRICS...',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w900,
+                                      color: pal.dark.withOpacity(0.6),
+                                      letterSpacing: 1.2,
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.lyrics_outlined,
+                                    size: 64,
+                                    color: pal.dark.withOpacity(0.5),
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'NO LYRICS FOUND',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w900,
+                                      color: pal.dark.withOpacity(0.5),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Tap the folder icon above to\nimport an .lrc file manually.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: pal.dark.withOpacity(0.5),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Tap the folder icon above to\nimport an .lrc file manually.',
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.epilogue(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: pal.dark.withOpacity(0.5),
-                              ),
-                            ),
-                          ],
-                        ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.symmetric(vertical: 140),
-                        controller: _lyricsScrollController,
+                        padding: const EdgeInsets.symmetric(vertical: 110),
+                        controller: isCurrentSong ? _lyricsScrollController : null,
                         itemCount: lyrics.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        separatorBuilder: (context, index) => const SizedBox(height: 6),
                         itemBuilder: (context, idx) {
                           final line = lyrics[idx];
                           final isPassed = currentPos >= line.time;
                           final isNextPassed = idx < lyrics.length - 1
                               ? currentPos >= lyrics[idx + 1].time
                               : false;
-                          final isActive = isPassed && !isNextPassed;
+                          final isActive = isCurrentSong && isPassed && !isNextPassed;
 
                           return GestureDetector(
                             onTap: () {
@@ -651,22 +774,22 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
+                                horizontal: 10,
+                                vertical: 6,
                               ),
                               decoration: BoxDecoration(
                                 color: isActive
                                     ? pal.yellow
                                     : (isPassed ? pal.bg : Colors.transparent),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: BorderRadius.circular(8),
                                 border: isActive
-                                    ? Border.all(color: pal.text, width: 2.5)
+                                    ? Border.all(color: pal.text, width: 1.5)
                                     : null,
                               ),
                               child: Text(
                                 line.text,
-                                style: GoogleFonts.epilogue(
-                                  fontSize: isActive ? 16 : 14,
+                                style: TextStyle(
+                                  fontSize: isActive ? 14 : 12,
                                   fontWeight: isActive
                                       ? FontWeight.w900
                                       : FontWeight.w600,
@@ -683,9 +806,12 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
             ],
           ),
         ),
+        ),
       ),
     );
-  }
+  },
+);
+}
 
   void _openEqualizerSheet(BuildContext context, dynamic pal) {
     Navigator.of(context).push(
@@ -712,197 +838,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
   }
 
 
-  void _showQueueBottomSheet(BuildContext context, dynamic pal) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return AnimatedBuilder(
-          animation: widget.controller,
-          builder: (ctx, _) {
-            final queue = widget.controller.queue;
-            final currentSong = widget.controller.currentSong;
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.75,
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              decoration: BoxDecoration(
-                color: pal.bg,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(28),
-                ),
-                border: Border.all(color: pal.text, width: 4),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'PLAY QUEUE',
-                        style: GoogleFonts.epilogue(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                          color: pal.text,
-                        ),
-                      ),
-                      VoxBadge(
-                        text: '${queue.length} TRACKS',
-                        color: pal.yellow,
-                        borderColor: pal.dark,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    child: queue.isEmpty
-                        ? Center(
-                            child: Text(
-                              'Queue is empty',
-                              style: GoogleFonts.epilogue(
-                                fontWeight: FontWeight.w700,
-                                color: pal.text,
-                              ),
-                            ),
-                          )
-                        : ReorderableListView.builder(
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: queue.length,
-                            onReorder: (oldIndex, newIndex) {
-                              widget.controller.reorderQueue(
-                                oldIndex,
-                                newIndex,
-                              );
-                            },
-                            itemBuilder: (c, idx) {
-                              final song = queue[idx];
-                              final isPlaying = song.id == currentSong.id;
-                              return Padding(
-                                key: ValueKey('${song.id}_$idx'),
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: VoxCard(
-                                  color: isPlaying ? pal.yellow : pal.cardBg,
-                                  borderColor: pal.dark,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  onTap: () {
-                                    widget.controller.playSong(song);
-                                    Navigator.pop(ctx);
-                                  },
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 32,
-                                        height: 32,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: isPlaying
-                                              ? pal.pink
-                                              : pal.cyan,
-                                          shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: pal.dark,
-                                            width: 2,
-                                          ),
-                                        ),
-                                        child: isPlaying
-                                            ? const Icon(
-                                                Icons.graphic_eq,
-                                                size: 16,
-                                                color: Colors.white,
-                                              )
-                                            : Text(
-                                                '${idx + 1}',
-                                                style: GoogleFonts.epilogue(
-                                                  fontWeight: FontWeight.w900,
-                                                  fontSize: 12,
-                                                  color: pal.dark,
-                                                ),
-                                              ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              song.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: GoogleFonts.epilogue(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 14,
-                                                color: isPlaying
-                                                    ? pal.dark
-                                                    : pal.text,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              song.artist,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 12,
-                                                color: isPlaying
-                                                    ? pal.dark.withValues(
-                                                        alpha: 0.7,
-                                                      )
-                                                    : pal.text.withValues(
-                                                        alpha: 0.7,
-                                                      ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        _formatDuration(song.duration),
-                                        style: GoogleFonts.epilogue(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 12,
-                                          color: isPlaying
-                                              ? pal.dark
-                                              : pal.text,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      ReorderableDragStartListener(
-                                        index: idx,
-                                        child: Padding(
-                                          padding: const EdgeInsets.all(4.0),
-                                          child: Icon(
-                                            Icons.drag_handle,
-                                            color: isPlaying
-                                                ? pal.dark
-                                                : pal.text,
-                                            size: 24,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   void _showVolumeSheet(BuildContext context, dynamic pal) {
     widget.controller.loadSystemVolume();
     showModalBottomSheet(
@@ -918,18 +853,24 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(28),
                 ),
-                border: Border.all(color: pal.text, width: 4),
+                border: Border(
+                  top: BorderSide(color: pal.text, width: 4),
+                  left: BorderSide(color: pal.text, width: 4),
+                  right: BorderSide(color: pal.text, width: 4),
+                ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
                         'VOLUME CONTROL',
-                        style: GoogleFonts.epilogue(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w900,
                           color: pal.text,
@@ -969,6 +910,7 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
                   const SizedBox(height: 20),
                 ],
               ),
+              ),
             );
           },
         );
@@ -976,118 +918,6 @@ class _NowPlayingScreenState extends State<NowPlayingScreen>
     );
   }
 
-  void _showSongInfoSheet(BuildContext context, Song song, dynamic pal) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Container(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(context).padding.bottom + 24,
-          ),
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.85,
-          ),
-          decoration: BoxDecoration(
-            color: pal.bg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(color: pal.text, width: 4),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'TRACK INFORMATION',
-                  style: GoogleFonts.epilogue(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: pal.text,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                _buildInfoRow('TITLE', song.title, pal),
-                _buildInfoRow('ARTIST', song.artist, pal),
-                _buildInfoRow('ALBUM', song.album, pal),
-                _buildInfoRow(
-                  'ALBUM ARTIST',
-                  song.albumArtist?.isNotEmpty == true
-                      ? song.albumArtist!
-                      : 'Unknown',
-                  pal,
-                ),
-                _buildInfoRow(
-                  'DURATION',
-                  '${song.duration.inMinutes}:${(song.duration.inSeconds % 60).toString().padLeft(2, '0')}',
-                  pal,
-                ),
-                _buildInfoRow('YEAR', song.year?.toString() ?? 'Unknown', pal),
-                _buildInfoRow(
-                  'TRACK',
-                  song.trackNumber?.toString() ?? 'Unknown',
-                  pal,
-                ),
-                _buildInfoRow('GENRE', song.genre, pal),
-                _buildInfoRow('BPM', '${song.bpm}', pal),
-                _buildInfoRow('PLAYS', '${song.playCount}', pal),
-                if (song.dateAdded != null)
-                  _buildInfoRow(
-                    'ADDED',
-                    DateTime.fromMillisecondsSinceEpoch(
-                      song.dateAdded! * 1000,
-                    ).toString().split(' ')[0],
-                    pal,
-                  ),
-                _buildInfoRow(
-                  'SOURCE',
-                  song.isLocal ? 'Local Storage' : 'Stream',
-                  pal,
-                ),
-                if (song.localFilePath != null)
-                  _buildInfoRow('PATH', song.localFilePath!, pal),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildInfoRow(String label, String value, dynamic pal) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 90,
-            child: Text(
-              label,
-              style: GoogleFonts.epilogue(
-                fontWeight: FontWeight.w900,
-                fontSize: 13,
-                color: pal.text.withOpacity(0.6),
-              ),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: GoogleFonts.epilogue(
-                fontWeight: FontWeight.w900,
-                fontSize: 14,
-                color: pal.text,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
+
+

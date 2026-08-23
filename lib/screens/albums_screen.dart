@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/song_model.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
@@ -8,11 +7,13 @@ import '../widgets/song_options_menu.dart';
 class AlbumsScreen extends StatefulWidget {
   final MusicController controller;
   final VoidCallback onOpenNowPlaying;
+  final String? initialAlbum;
 
   const AlbumsScreen({
     super.key,
     required this.controller,
     required this.onOpenNowPlaying,
+    this.initialAlbum,
   });
 
   @override
@@ -21,6 +22,16 @@ class AlbumsScreen extends StatefulWidget {
 
 class AlbumsScreenState extends State<AlbumsScreen> {
   String? _selectedAlbum;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedAlbum = widget.initialAlbum;
+  }
+
+  void selectAlbum(String albumName) {
+    setState(() => _selectedAlbum = albumName);
+  }
 
   bool handleBack() {
     if (_selectedAlbum != null) {
@@ -42,11 +53,7 @@ class AlbumsScreenState extends State<AlbumsScreen> {
     }
     final sortedAlbums = albumMap.keys.toList()..sort();
 
-    if (_selectedAlbum != null && albumMap.containsKey(_selectedAlbum)) {
-      return _buildAlbumDetail(context, _selectedAlbum!, albumMap[_selectedAlbum!]!, pal);
-    }
-
-    return SingleChildScrollView(
+    Widget listWidget = SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 180),
       child: Column(
@@ -67,7 +74,7 @@ class AlbumsScreenState extends State<AlbumsScreen> {
                   const SizedBox(height: 14),
                   Text(
                     'ALBUMS',
-                    style: GoogleFonts.epilogue(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                       color: pal.text,
@@ -84,7 +91,7 @@ class AlbumsScreenState extends State<AlbumsScreen> {
                 borderRadius: 12,
                 child: Text(
                   '${sortedAlbums.length} ALBUMS',
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 12,
                     color: pal.dark,
@@ -101,7 +108,7 @@ class AlbumsScreenState extends State<AlbumsScreen> {
                 padding: const EdgeInsets.only(top: 60),
                 child: Text(
                   'NO ALBUMS FOUND',
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
                     color: pal.text,
@@ -154,7 +161,7 @@ class AlbumsScreenState extends State<AlbumsScreen> {
                           albumName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.epilogue(
+                          style: TextStyle(
                             fontWeight: FontWeight.w900,
                             fontSize: 14,
                             color: pal.text,
@@ -179,6 +186,17 @@ class AlbumsScreenState extends State<AlbumsScreen> {
             ),
         ],
       ),
+    );
+
+    return IndexedStack(
+      index: _selectedAlbum != null && albumMap.containsKey(_selectedAlbum) ? 1 : 0,
+      children: [
+        listWidget,
+        if (_selectedAlbum != null && albumMap.containsKey(_selectedAlbum))
+          _buildAlbumDetail(context, _selectedAlbum!, albumMap[_selectedAlbum!]!, pal)
+        else
+          const SizedBox.shrink(),
+      ],
     );
   }
 
@@ -213,7 +231,7 @@ class AlbumsScreenState extends State<AlbumsScreen> {
                       albumName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w900,
                         color: pal.text,
@@ -251,7 +269,7 @@ class AlbumsScreenState extends State<AlbumsScreen> {
                   const SizedBox(width: 8),
                   Text(
                     'PLAY ALL ALBUM (${songs.length})',
-                    style: GoogleFonts.epilogue(
+                    style: TextStyle(
                       fontWeight: FontWeight.w900,
                       fontSize: 15,
                       color: Colors.white,
@@ -274,7 +292,7 @@ class AlbumsScreenState extends State<AlbumsScreen> {
               final isSelected = widget.controller.selectedSongIds.contains(song.id);
 
               return Padding(
-                padding: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: VoxSongRow(
                   song: song,
                   pal: pal,
@@ -308,3 +326,6 @@ class AlbumsScreenState extends State<AlbumsScreen> {
     );
   }
 }
+
+
+

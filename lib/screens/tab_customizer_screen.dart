@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
 
@@ -41,21 +40,21 @@ class _TabCustomizerScreenState extends State<TabCustomizerScreen> {
         _orderedTabs.add(id);
       }
     }
-    // Ensure settings is in active
+
     if (!_orderedTabs.contains('settings')) {
       _orderedTabs.add('settings');
     }
-    // Move settings to the end of active tabs (before SEP)
+
     _orderedTabs.remove('settings');
     
-    // Trim if active is more than 4 (since settings will be 5th)
+
     while (_orderedTabs.length > 4) {
       _orderedTabs.removeLast();
     }
     _orderedTabs.add('settings');
     _orderedTabs.add('SEPARATOR_LINE');
 
-    // Add remaining tabs to inactive
+
     for (final t in allAvailableTabs) {
       final id = t['id'] as String;
       if (!_orderedTabs.contains(id) && id != 'themes' && id != 'settings') {
@@ -121,7 +120,7 @@ class _TabCustomizerScreenState extends State<TabCustomizerScreen> {
                         const SizedBox(height: 4),
                         Text(
                           'CUSTOMIZE TABS',
-                          style: GoogleFonts.epilogue(
+                          style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w900,
                             color: pal.text,
@@ -147,7 +146,7 @@ class _TabCustomizerScreenState extends State<TabCustomizerScreen> {
                     children: [
                       Text(
                         'DRAG TABS UP OR DOWN TO REORDER',
-                        style: GoogleFonts.epilogue(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
                           color: pal.text,
@@ -184,7 +183,7 @@ class _TabCustomizerScreenState extends State<TabCustomizerScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 12),
                                     child: Text(
                                       'HIDDEN TABS BELOW',
-                                      style: GoogleFonts.epilogue(
+                                      style: TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w900,
                                         color: pal.text,
@@ -247,7 +246,7 @@ class _TabCustomizerScreenState extends State<TabCustomizerScreen> {
                                     children: [
                                       Text(
                                         tabMeta['label'] as String,
-                                        style: GoogleFonts.epilogue(
+                                        style: TextStyle(
                                           fontWeight: FontWeight.w900,
                                           fontSize: 15,
                                           color: (isLocked ? pal.dark : pal.text).withValues(alpha: isVisible ? 1.0 : 0.75),
@@ -286,4 +285,6 @@ class _TabCustomizerScreenState extends State<TabCustomizerScreen> {
     );
   }
 }
+
+
 

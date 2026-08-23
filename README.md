@@ -18,24 +18,24 @@
 
 Vox Music isn't just an offline music player—it's a nostalgic trip back to the golden era of music players, built with modern Flutter tech. It breaks away from boring, generic music apps by focusing heavily on a **bold retro vibe**, dynamic interactions, and absolute user control. 
 
-## 📼 Retro Vibe & Aesthetics
+## 📼 UI & Aesthetics
 
-We believe your music player should feel as classic as your favorite tracks:
-- **Nostalgic & Bold**: Designed with thick outlines, vibrant colors, and a playful geometric UI that gives off a strong retro and synthwave energy.
-- **Cyberpunk Glow**: A futuristic yet retro theme featuring neon accents, glowing shadows, and deep dark backgrounds that make the UI pop.
-- **Pitch Black AMOLED**: True `#000000` backgrounds designed for OLED screens to save battery while keeping that high-contrast, old-school digital look.
-- **Alive & Dynamic**: Featuring satisfying micro-animations, a floating mini-player, and a fully interactive drag-and-drop navigation bar.
+- **Retro & Cyberpunk Themes**: Vibrant colors, neon accents, and thick outlines for a bold synthwave look.
+- **AMOLED Dark Mode**: True black backgrounds to save battery and enhance contrast.
+- **Dynamic Interactions**: Satisfying micro-animations and a floating mini-player.
 
 ## ✨ Key Features
 
-- 🎭 **Ultimate Customization**: Choose between gorgeous built-in themes like *Cyberpunk*, *AMOLED*, *Light Mode*, and *Dark Mode*.
-- 🛠️ **Customizable Navigation Bar**: Drag, drop, and hide tabs according to your preference! You have complete freedom to arrange your bottom navigation bar. Minimized distraction, maximum control.
-- 🎛️ **Built-in Equalizer**: Tune your tracks with our built-in EQ, Bass Boost, and Virtualizer settings to get the perfect sound.
-- 🗂️ **Smart Organization**: Browse your music the way you like: by **Songs, Albums, Artists, Folders, or Genres**.
-- 📂 **High-Performance Caching**: Experience zero lag when browsing massive music libraries thanks to optimized background caching for albums and folders.
-- 📜 **Advanced Playlist Management**: Create, edit, and organize custom playlists. Choose custom icons and accent colors for every playlist.
+- 🎭 **Themes**: Choose between themes like *Cyberpunk*, *AMOLED*, *Light Mode*, and *Dark Mode*.
+- 🛠️ **Customizable Navigation Bar**: Drag, drop, and hide tabs according to your preference!
+- 🎛️ **Built-in Equalizer**: Tune your tracks with our built-in EQ to get the perfect sound.
+- 📜 **Playlist Management**: Create, edit, and organize custom playlists. Choose custom icons and accent colors for every playlist.
 - 😴 **Sleep Timer**: Fall asleep to your favorite tunes without draining your battery.
-- 🚀 **Bulk Actions**: Select multiple songs at once to add them to playlists, share them with friends, or delete them in one tap.
+- 🎤 **Lyrics Support**: Fetch lyrics online automatically or import your own `.lrc` files.
+- 📱 **Home Screen Widget**: Control your music directly from your home screen.
+- 📁 **Folder Exclusion**: Hide unwanted folders from your music library.
+- 🚀 **In-App Updates**: Get the latest updates seamlessly within the app.
+- 📴 **Immersive Mode**: Enjoy a distraction-free, full-screen playback experience.
 
 ## 📸 Screenshots
 
@@ -64,7 +64,7 @@ Make sure you have Flutter installed on your machine.
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/SachDesigns/VoxMusic.git
+   git clone https://github.com/SachinXpert/VoxMusic.git
    ```
 2. **Navigate to the directory:**
    ```bash

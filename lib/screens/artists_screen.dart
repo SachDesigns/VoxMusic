@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/song_model.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
@@ -8,11 +7,13 @@ import '../widgets/song_options_menu.dart';
 class ArtistsScreen extends StatefulWidget {
   final MusicController controller;
   final VoidCallback onOpenNowPlaying;
+  final String? initialArtist;
 
   const ArtistsScreen({
     super.key,
     required this.controller,
     required this.onOpenNowPlaying,
+    this.initialArtist,
   });
 
   @override
@@ -21,6 +22,16 @@ class ArtistsScreen extends StatefulWidget {
 
 class ArtistsScreenState extends State<ArtistsScreen> {
   String? _selectedArtist;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedArtist = widget.initialArtist;
+  }
+
+  void selectArtist(String artistName) {
+    setState(() => _selectedArtist = artistName);
+  }
 
   bool handleBack() {
     if (_selectedArtist != null) {
@@ -42,11 +53,7 @@ class ArtistsScreenState extends State<ArtistsScreen> {
     }
     final sortedArtists = artistMap.keys.toList()..sort();
 
-    if (_selectedArtist != null && artistMap.containsKey(_selectedArtist)) {
-      return _buildArtistDetail(context, _selectedArtist!, artistMap[_selectedArtist!]!, pal);
-    }
-
-    return SingleChildScrollView(
+    Widget listWidget = SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 180),
       child: Column(
@@ -66,7 +73,7 @@ class ArtistsScreenState extends State<ArtistsScreen> {
                   const SizedBox(height: 14),
                   Text(
                     'ARTISTS',
-                    style: GoogleFonts.epilogue(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                       color: pal.text,
@@ -83,7 +90,7 @@ class ArtistsScreenState extends State<ArtistsScreen> {
                 borderRadius: 12,
                 child: Text(
                   '${sortedArtists.length} ARTISTS',
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 12,
                     color: pal.text,
@@ -100,7 +107,7 @@ class ArtistsScreenState extends State<ArtistsScreen> {
                 padding: const EdgeInsets.only(top: 60),
                 child: Text(
                   'NO ARTISTS FOUND',
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
                     color: pal.text,
@@ -113,7 +120,7 @@ class ArtistsScreenState extends State<ArtistsScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: sortedArtists.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final artistName = sortedArtists[index];
                 final songs = artistMap[artistName]!;
@@ -126,27 +133,28 @@ class ArtistsScreenState extends State<ArtistsScreen> {
                   child: VoxCard(
                     color: pal.cardBg,
                     borderColor: pal.dark,
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     borderRadius: 14,
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Container(
-                          width: 54,
-                          height: 54,
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
                             color: color,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: pal.text, width: 2.5),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: pal.text, width: 2.0),
                           ),
                           child: Center(
                             child: Icon(
                               Icons.person,
                               color: pal.text,
-                              size: 28,
+                              size: 24,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,19 +163,17 @@ class ArtistsScreenState extends State<ArtistsScreen> {
                                 artistName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.epilogue(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w900,
-                                  fontSize: 16,
                                   color: pal.text,
                                 ),
                               ),
-                              const SizedBox(height: 4),
                               Text(
                                 '${songs.length} ${songs.length == 1 ? 'Track' : 'Tracks'} • ${firstSong.genre}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                   color: pal.text.withValues(alpha: 0.7),
                                 ),
@@ -185,9 +191,38 @@ class ArtistsScreenState extends State<ArtistsScreen> {
         ],
       ),
     );
+
+    return IndexedStack(
+      index: _selectedArtist != null && artistMap.containsKey(_selectedArtist) ? 1 : 0,
+      children: [
+        listWidget,
+        if (_selectedArtist != null && artistMap.containsKey(_selectedArtist))
+          _buildArtistDetail(context, _selectedArtist!, artistMap[_selectedArtist!]!, pal)
+        else
+          const SizedBox.shrink(),
+      ],
+    );
   }
 
   Widget _buildArtistDetail(BuildContext context, String artistName, List<Song> songs, dynamic pal) {
+    final Map<String, List<Song>> albumMap = {};
+    for (var s in songs) {
+      final albumName = s.album.trim().isEmpty ? 'Unknown Album' : s.album.trim();
+      albumMap.putIfAbsent(albumName, () => []).add(s);
+    }
+    final sortedAlbums = albumMap.keys.toList()..sort();
+    
+    final List<Song> orderedSongs = [];
+    for (var album in sortedAlbums) {
+      albumMap[album]!.sort((a, b) {
+        if (a.trackNumber != null && b.trackNumber != null && a.trackNumber! > 0 && b.trackNumber! > 0) {
+          return a.trackNumber!.compareTo(b.trackNumber!);
+        }
+        return a.title.compareTo(b.title);
+      });
+      orderedSongs.addAll(albumMap[album]!);
+    }
+
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 180),
@@ -219,7 +254,7 @@ class ArtistsScreenState extends State<ArtistsScreen> {
                       artistName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w900,
                         color: pal.text,
@@ -234,10 +269,10 @@ class ArtistsScreenState extends State<ArtistsScreen> {
           ),
           const SizedBox(height: 18),
 
-          GestureDetector(
+            GestureDetector(
             onTap: () {
-              if (songs.isNotEmpty) {
-                widget.controller.playSong(songs.first, queue: songs);
+              if (orderedSongs.isNotEmpty) {
+                widget.controller.playSong(orderedSongs.first, queue: orderedSongs, collectionTitle: artistName.toUpperCase());
                 widget.onOpenNowPlaying();
               }
             },
@@ -252,8 +287,8 @@ class ArtistsScreenState extends State<ArtistsScreen> {
                   const Icon(Icons.play_arrow, color: Colors.white, size: 24),
                   const SizedBox(width: 8),
                   Text(
-                    'PLAY ALL (${songs.length})',
-                    style: GoogleFonts.epilogue(
+                    'PLAY ALL (${orderedSongs.length})',
+                    style: TextStyle(
                       fontWeight: FontWeight.w900,
                       fontSize: 15,
                       color: Colors.white,
@@ -265,44 +300,92 @@ class ArtistsScreenState extends State<ArtistsScreen> {
           ),
           const SizedBox(height: 20),
 
-          ListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: songs.length,
-            itemBuilder: (context, index) {
-              final song = songs[index];
-              final isCurrent = widget.controller.playingCollectionTitle == artistName.toUpperCase() && widget.controller.currentSong.id == song.id;
+          ...sortedAlbums.map((albumName) {
+            final albumSongs = albumMap[albumName]!;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      VoxBadge(
+                        text: 'ALBUM',
+                        color: pal.cyan,
+                        borderColor: pal.dark,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          albumName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: pal.text,
+                          ),
+                        ),
+                      ),
+                      VoxIconButton(
+                        icon: Icons.play_arrow,
+                        color: pal.yellow,
+                        borderColor: pal.dark,
+                        size: 38,
+                        onTap: () {
+                          if (albumSongs.isNotEmpty) {
+                            widget.controller.playSong(albumSongs.first, queue: albumSongs, collectionTitle: albumName.toUpperCase());
+                            widget.onOpenNowPlaying();
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: albumSongs.length,
+                    itemBuilder: (context, index) {
+                      final song = albumSongs[index];
+                      final isCurrent = widget.controller.playingCollectionTitle == artistName.toUpperCase() && widget.controller.currentSong.id == song.id;
+                      final isSelected = widget.controller.selectedSongIds.contains(song.id);
 
-              final isSelected = widget.controller.selectedSongIds.contains(song.id);
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: VoxSongRow(
-                  song: song,
-                  pal: pal,
-                  isCurrent: isCurrent,
-                  isSelected: isSelected,
-                  isSelectionMode: widget.controller.isSelectionMode,
-                  onTap: () {
-                    if (widget.controller.isSelectionMode) {
-                      widget.controller.toggleSongSelection(song.id);
-                    } else {
-                      widget.controller.playSong(song, queue: songs, collectionTitle: artistName.toUpperCase());
-                      widget.onOpenNowPlaying();
-                    }
-                  },
-                  onLongPress: () {
-                    widget.controller.toggleSongSelection(song.id);
-                  },
-                  onMoreTap: () {
-                    showSongOptionsSheet(context, song: song, controller: widget.controller, pal: pal);
-                  },
-                ),
-              );
-            },
-          ),
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: VoxSongRow(
+                          song: song,
+                          pal: pal,
+                          isCurrent: isCurrent,
+                          isSelected: isSelected,
+                          isSelectionMode: widget.controller.isSelectionMode,
+                          onTap: () {
+                            if (widget.controller.isSelectionMode) {
+                              widget.controller.toggleSongSelection(song.id);
+                            } else {
+                              widget.controller.playSong(song, queue: orderedSongs, collectionTitle: artistName.toUpperCase());
+                              widget.onOpenNowPlaying();
+                            }
+                          },
+                          onLongPress: () {
+                            widget.controller.toggleSongSelection(song.id);
+                          },
+                          onMoreTap: () {
+                            showSongOptionsSheet(context, song: song, controller: widget.controller, pal: pal);
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );
   }
 }
+
+
+

@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <!-- The actual widget content with fixed/wrap height -->
+    <LinearLayout
+        android:id="@+id/widget_simple_root"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/widget_bg_neo"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="16dp">
+
+        <!-- Album Art and Progress Container -->
+        <LinearLayout
+            android:layout_width="72dp"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_art_bg"
+            android:orientation="vertical"
+            android:paddingBottom="6dp">
+
+            <!-- Album Art -->
+            <ImageView
+                android:id="@+id/widget_album_art"
+                android:layout_width="72dp"
+                android:layout_height="72dp"
+                android:src="@drawable/music_icon"
+                android:scaleType="centerCrop" />
+                
+            <!-- Progress Pill -->
+            <ProgressBar
+                android:id="@+id/widget_progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginHorizontal="8dp"
+                android:layout_marginTop="4dp"
+                android:max="100"
+                android:progress="0"
+                android:progressDrawable="@drawable/widget_progress_pill" />
+        </LinearLayout>
+
+        <!-- Details and Controls -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:layout_marginBottom="4dp"
+            android:orientation="vertical">
+
+            <!-- Title -->
+            <TextView
+                android:id="@+id/widget_song_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Song Title"
+                android:textColor="#111111"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <!-- Artist -->
+            <TextView
+                android:id="@+id/widget_song_artist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Artist"
+                android:textColor="#555555"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:layout_marginTop="2dp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+
+            <!-- Controls -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginTop="12dp">
+
+                <ImageView
+                    android:id="@+id/widget_btn_prev"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:src="@drawable/previous"
+                    android:background="@drawable/widget_btn_bg"
+                    android:padding="9dp"
+                    android:tint="#111111" />
+
+                <!-- Spacer -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageView
+                    android:id="@+id/widget_btn_play_pause"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:src="@drawable/play"
+                    android:background="@drawable/widget_btn_bg"
+                    android:padding="9dp"
+                    android:tint="#111111" />
+
+                <!-- Spacer -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageView
+                    android:id="@+id/widget_btn_next"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:src="@drawable/next"
+                    android:background="@drawable/widget_btn_bg"
+                    android:padding="9dp"
+                    android:tint="#111111" />
+
+                <!-- Spacer -->
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1" />
+
+                <ImageView
+                    android:id="@+id/widget_btn_favorite"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:src="@drawable/heart_outline"
+                    android:background="@drawable/widget_btn_bg"
+                    android:padding="9dp"
+                    android:tint="#111111" />
+
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

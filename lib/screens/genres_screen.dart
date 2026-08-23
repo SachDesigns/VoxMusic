@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../models/song_model.dart';
 import '../services/music_controller.dart';
 import '../widgets/Vox_widgets.dart';
@@ -42,11 +41,7 @@ class GenresScreenState extends State<GenresScreen> {
     }
     final sortedGenres = genreMap.keys.toList()..sort();
 
-    if (_selectedGenre != null && genreMap.containsKey(_selectedGenre)) {
-      return _buildGenreDetail(context, _selectedGenre!, genreMap[_selectedGenre!]!, pal);
-    }
-
-    return SingleChildScrollView(
+    Widget listWidget = SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 180),
       child: Column(
@@ -66,7 +61,7 @@ class GenresScreenState extends State<GenresScreen> {
                   const SizedBox(height: 14),
                   Text(
                     'GENRES',
-                    style: GoogleFonts.epilogue(
+                    style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                       color: pal.text,
@@ -83,7 +78,7 @@ class GenresScreenState extends State<GenresScreen> {
                 borderRadius: 12,
                 child: Text(
                   '${sortedGenres.length} GENRES',
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 12,
                     color: pal.dark,
@@ -100,7 +95,7 @@ class GenresScreenState extends State<GenresScreen> {
                 padding: const EdgeInsets.only(top: 60),
                 child: Text(
                   'NO GENRES FOUND',
-                  style: GoogleFonts.epilogue(
+                  style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
                     color: pal.text,
@@ -113,7 +108,7 @@ class GenresScreenState extends State<GenresScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: sortedGenres.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (context, index) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final genreName = sortedGenres[index];
                 final songs = genreMap[genreName]!;
@@ -125,27 +120,28 @@ class GenresScreenState extends State<GenresScreen> {
                   child: VoxCard(
                     color: pal.cardBg,
                     borderColor: pal.dark,
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(12),
                     borderRadius: 14,
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Container(
-                          width: 54,
-                          height: 54,
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
                             color: color,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: pal.text, width: 2.5),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: pal.text, width: 2.0),
                           ),
                           child: Center(
                             child: Icon(
                               Icons.category,
                               color: pal.text,
-                              size: 28,
+                              size: 24,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 14),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,19 +150,17 @@ class GenresScreenState extends State<GenresScreen> {
                                 genreName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.epilogue(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w900,
-                                  fontSize: 16,
                                   color: pal.text,
                                 ),
                               ),
-                              const SizedBox(height: 4),
                               Text(
                                 '${songs.length} ${songs.length == 1 ? 'Track' : 'Tracks'}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   fontSize: 12,
                                   color: pal.text.withValues(alpha: 0.7),
                                 ),
@@ -183,6 +177,17 @@ class GenresScreenState extends State<GenresScreen> {
             ),
         ],
       ),
+    );
+
+    return IndexedStack(
+      index: _selectedGenre != null && genreMap.containsKey(_selectedGenre) ? 1 : 0,
+      children: [
+        listWidget,
+        if (_selectedGenre != null && genreMap.containsKey(_selectedGenre))
+          _buildGenreDetail(context, _selectedGenre!, genreMap[_selectedGenre!]!, pal)
+        else
+          const SizedBox.shrink(),
+      ],
     );
   }
 
@@ -218,7 +223,7 @@ class GenresScreenState extends State<GenresScreen> {
                       genreName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.epilogue(
+                      style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w900,
                         color: pal.text,
@@ -252,7 +257,7 @@ class GenresScreenState extends State<GenresScreen> {
                   const SizedBox(width: 8),
                   Text(
                     'PLAY ALL GENRE (${songs.length})',
-                    style: GoogleFonts.epilogue(
+                    style: TextStyle(
                       fontWeight: FontWeight.w900,
                       fontSize: 15,
                       color: pal.dark,
@@ -275,7 +280,7 @@ class GenresScreenState extends State<GenresScreen> {
               final isSelected = widget.controller.selectedSongIds.contains(song.id);
 
               return Padding(
-                padding: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: VoxSongRow(
                   song: song,
                   pal: pal,
@@ -305,3 +310,6 @@ class GenresScreenState extends State<GenresScreen> {
     );
   }
 }
+
+
+
